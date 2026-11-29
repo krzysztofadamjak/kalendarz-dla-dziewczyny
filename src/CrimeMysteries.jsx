@@ -4,7 +4,7 @@ import Snowfall from 'react-snowfall';
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
 import { db } from './firebase';
-import { doc, getDoc, updateDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, setDoc, collection, onSnapshot, addDoc } from 'firebase/firestore';
 
 // --- SYSTEM RANG ---
 const getRankLevel = (solvedCount) => {
@@ -21,219 +21,218 @@ const getRankName = (level) => {
 };
 
 // --- ROZBUDOWANA BAZA SPRAW KRYMINALNYCH (ZŁOŻONE NOTATKI I POSZLAKI) ---
-const CASES = [
+const DEFAULT_CASES = [
   {
     id: 'case_1', title: 'Czerwony Śnieg pod Giewontem', type: 'Górski Thriller', difficulty: 'Średnia', reward: 400, minRankLevel: 0,
-    intro: 'Zgłoszenie wpłynęło o 04:32 od zmarzniętego turysty. Ofiara to Ryszard K., brutalny deweloper planujący zabetonować Dolinę Strążyską. Ciało odnaleziono nagie, przykute łańcuchami do skały poniżej Giewontu. Brak śladów walki wskazuje, że ofiara ufała sprawcy lub została wcześniej odurzona. W ustach denata technicy zabezpieczyli starożytną rzymską monetę (denar), co często w kryminalistyce stanowi symboliczny podpis mordercy oznaczający bezlitosną zemstę za zdradę lub "sprzedanie" kogoś za pieniądze. Śledztwo od rana znajduje się pod ogromną presją lokalnych i ogólnopolskich mediów.',
+    intro: 'RAPORT WYDZIAŁU DOCHODZENIOWO-ŚLEDCZEGO: Zgłoszenie z Wojewódzkiego Centrum Powiadamiania Ratunkowego o godzinie 04:32. Na miejsce zadysponowano techników z Laboratorium Kryminalistycznego KWP. Ofiara to Ryszard K., brutalny deweloper planujący kontrowersyjną inwestycję u podnóża Tatr. Ciało odnaleziono nagie, przykute łańcuchami do skały poniżej Giewontu. Brak śladów walki wskazuje, że ofiara ufała sprawcy lub została wcześniej odurzona. W ustach denata technicy zabezpieczyli starożytną rzymską monetę (denar), co w kryminalistyce stanowi symboliczny podpis mordercy oznaczający bezlitosną zemstę za zdradę.',
     clues: [
-      'Raport z sekcji zwłok: W żołądku ofiary wykryto potężną dawkę środka nasennego. Sprawca musiał podać go w domowym zaciszu, po czym wywiózł nieprzytomnego dewelopera w góry, by uniknąć jakiejkolwiek szarpaniny na szlaku.',
-      'Zeznania żony (Katarzyny): Kobieta zarzeka się, że od dwóch dni nie widziała męża, który rzekomo miał wyjechać na kluczową konferencję branżową do Warszawy. Jednakże bilingi operatora sieci komórkowej bezsprzecznie potwierdzają, że jej smartfon o godzinie 02:15 w nocy logował się do stacji BTS zlokalizowanej bezpośrednio przy wejściu do Tatrzańskiego Parku Narodowego.',
-      'Oględziny miejsca zbrodni: Śnieg wokół skały nie był mocno zadeptany. Zabezpieczono jedną, niezwykle wyraźną ścieżkę płytkich śladów butów trekkingowych w rozmiarze 38. Ofiara nosiła obuwie w rozmiarze 45, a lekkość śladów na śniegu sugeruje drobną osobę, która nie mogła używać brutalnej siły fizycznej do wniesienia ciała.'
+      'Protokół z sekcji zwłok: W żołądku ofiary wykryto potężną dawkę rohypnolu. Sprawca musiał podać go w domowym zaciszu, po czym wywiózł nieprzytomnego dewelopera w góry, by uniknąć jakiejkolwiek szarpaniny i śladów oporu.',
+      'Analiza bilingów i stacji BTS: Żona ofiary (Katarzyna) zeznała, że mąż wyjechał do Warszawy. Jednakże operator sieci komórkowej bezsprzecznie potwierdza, że jej smartfon o godzinie 02:15 w nocy logował się do sektora stacji bazowej zlokalizowanej bezpośrednio przy wejściu do Tatrzańskiego Parku Narodowego.',
+      'Protokół oględzin miejsca zbrodni: Śnieg wokół skały nie był zadeptany. Zabezpieczono zaledwie jedną ścieżkę bardzo płytkich śladów butów trekkingowych w rozmiarze 38. Ofiara nosiła obuwie w rozmiarze 45. Niewielkie zagłębienia w pokrywie śnieżnej sugerują osobę o drobnej budowie ciała.'
     ],
-    hint: 'Zwróć uwagę na motyw zdrady uosabiany przez rzymską monetę oraz fizyczne rozmiary śladów. Potężni górale czy biznesmeni z pewnością mają dużo większe stopy niż zabezpieczone ślady butów.',
-    labItem: 'Zaschłe drobiny błota zabezpieczone na gumowej wycieraczce jednego z samochodów należących do podejrzanych.',
+    hint: 'Zwróć uwagę na motyw "zdrady" uosabiany przez rzymską monetę oraz fizyczne rozmiary zabezpieczonych śladów. Potężni mężczyźni (jak kłusownik czy wspólnik) z pewnością noszą znacznie większe obuwie niż zabezpieczony rozmiar 38.',
+    labItem: 'Zaschłe drobiny błota zabezpieczone z gumowej wycieraczki w pojeździe jednego z wytypowanych podejrzanych.',
     labCost: 300,
-    labResult: 'Szczegółowa analiza geologiczna wykazuje, że zabezpieczone błoto to niezwykle rzadki rodzaj granitu połączony z wapieniem, występujący wyłącznie w wyższych partiach szlaku, w miejscu, gdzie odnaleziono przykute ciało ofiary.',
+    labResult: 'Szczegółowa ekspertyza geologiczna i spektrometria mas wykazuje, że zabezpieczone błoto to niezwykle rzadki konglomerat granitu i minerałów występujący w tej okolicy wyłącznie w wyższych partiach szlaku, dokładnie tam, gdzie przykuto ciało ofiary.',
     suspects: [
-      { name: 'Wspólnik z firmy', motive: 'Kłócili się o budowę kontrowersyjnego hotelu pod samymi Tatrami. Groził ofierze procesem sądowymi i zniszczeniem reputacji.' },
-      { name: 'Katarzyna (Żona)', motive: 'Zdrada męża z młodszą asystentką oraz widmo całkowitej utraty majątku ze względu na intercyzę przed zbliżającym się rozwodem. Nosi buty trekkingowe w rozmiarze 38.' },
-      { name: 'Górski Kłusownik', motive: 'Kilkukrotnie notowany za agresję, widziany z bronią palną w okolicy. Został wcześniej wywłaszczony przez firmę denata.' },
-      { name: 'Sąsiad z posesji obok', motive: 'Wieloletnie spory o miedzę i hałasujące w nocy quady, którymi ofiara urządzała pijackie rajdy.' },
-      { name: 'Przewodnik Tatrzański', motive: 'Nienawidził dewelopera za niszczenie unikalnej tatrzańskiej przyrody. Jest drobnym mężczyzną, nosi nietypowy dla mężczyzn rozmiar 38.' }
+      { name: 'Wspólnik z firmy', motive: 'Kłócili się o kapitał na budowę hotelu. Groził ofierze procesem i zniszczeniem reputacji w branży deweloperskiej.' },
+      { name: 'Katarzyna (Żona)', motive: 'Dowiedziała się o romansie męża z asystentką. Ze względu na intercyzę groziła jej całkowita utrata majątku przy rozwodzie. Nosi obuwie trekkingowe w rozmiarze 38.' },
+      { name: 'Górski Kłusownik', motive: 'Kilkukrotnie notowany za agresję z użyciem niebezpiecznego narzędzia. Został wcześniej wywłaszczony ze swojej działki przez firmę denata.' },
+      { name: 'Sąsiad z posesji obok', motive: 'Toczy wieloletnie spory prawne o miedzę i hałasujące w nocy quady, którymi ofiara urządzała pijackie rajdy.' },
+      { name: 'Przewodnik Tatrzański', motive: 'Nienawidził dewelopera za niszczenie tatrzańskiej przyrody. Posiada klucze do szlabanów leśnych. Nosi nietypowy dla mężczyzn rozmiar buta 38.' }
     ],
     correctSuspectIndex: 1, // Katarzyna
     evidenceList: [
-      'Zeznania górskiego kłusownika potwierdzające obecność ofiary.',
-      'Rzymska moneta potraktowana jako historyczny artefakt kradziony z muzeum.',
-      'Błoto ze szlaku w aucie żony powiązane z nocnym logowaniem przy TPN.',
-      'Zeznania pracowników o kłótni o hotel w biurze.',
-      'Fakt posiadania przez przewodnika górskiego butów w rozmiarze 38.'
+      'Zeznania górskiego kłusownika potwierdzające obecność ofiary w lesie.',
+      'Rzymska moneta sklasyfikowana jako historyczny artefakt skradziony z muzeum.',
+      'Geologiczny ślad tatrzańskiego błota w aucie żony skorelowany z logowaniem BTS.',
+      'Notatka służbowa z przesłuchania pracowników o kłótni w biurze dewelopera.',
+      'Fakt posiadania przez przewodnika górskiego butów o rozmiarze 38.'
     ],
     correctEvidenceIndex: 2,
-    solvedMessage: 'Znakomita praca operacyjna. Ślady małych butów, kłamstwo w sprawie logowania telefonu na skraju Parku Narodowego oraz granitowe błoto na wycieraczce bezsprzecznie uziemiły Katarzynę. Rzymska moneta zostawiona w ustach zmarłego była chłodno zaplanowaną zemstą za zdrady i upokorzenia.'
+    solvedMessage: 'Znakomita praca operacyjna. Ślady małych butów, kłamstwo w sprawie logowania telefonu na skraju Parku Narodowego oraz granitowe błoto w samochodzie bezsprzecznie uziemiły Katarzynę. Denar zostawiony w ustach zmarłego był chłodno zaplanowaną zemstą za zdrady i upokorzenia.'
   },
   {
     id: 'case_2', title: 'Zapis w Testamencie', type: 'Dramat Prawniczy', difficulty: 'Wysoka', reward: 600, minRankLevel: 0,
-    intro: 'Prestiżowa kancelaria prawna na ostatnim piętrze biurowca Rondo 1 w Warszawie. Janusz W., 68-letni partner zarządzający, osuwa się martwy na swoje mahoniowe biurko punktualnie o 8:15 rano. Oficjalna wersja to zawał serca wywołany chronicznym stresem. Jednak technik z wydziału zabójstw, pochylając się nad ciałem, wyczuwa w niedopitej filiżance kawy charakterystyczny, słodki i migdałowy zapach, który zwiastuje obecność silnej trucizny. Dzień wcześniej, po burzliwej kłótni, która wstrząsnęła całym piętrem biurowca, ofiara kazała swojemu notariuszowi nanieść drastyczne poprawki w testamencie, zostawiając dotychczasowych spadkobierców bez grosza.',
+    intro: 'NOTATKA OPERACYJNA: Prestiżowa kancelaria prawna w biurowcu Rondo 1 w Warszawie. Janusz W., 68-letni partner zarządzający, osuwa się martwy na swoje mahoniowe biurko punktualnie o 8:15 rano. Oficjalna wersja zarządu to zawał serca. Technik kryminalistyki wyczuł w niedopitej filiżance kawy charakterystyczny, słodkawy zapach gorzkich migdałów zwiastujący kwas pruski (cyjanowodór). Analiza biurokratyczna wykazała, że kilkanaście godzin przed śmiercią ofiara kazała notariuszowi nanieść drastyczne poprawki w testamencie, zostawiając dotychczasowych spadkobierców z niczym.',
     clues: [
-      'Ekspertyza toksykologiczna: Cyjanek potasu w wysokim stężeniu dodano bezpośrednio do filiżanki z czarną kawą. Kawa musiała zostać zaparzona niedługo przed zgonem z profesjonalnego ekspresu ciśnieniowego, który znajdował się na wyłączność w prywatnym, zamykanym aneksie gabinetu ofiary.',
-      'Grafik pracy biura i zeznania portiera: Asystentka Monika, do której obowiązków należało punktualne podanie espresso o 7:45, w tym jednym konkretnym dniu nie stawiła się w pracy. W systemie kadrowym odnotowano, że o 7:30 wysłała maila z prośbą o pilny urlop na żądanie z powodów rzekomo zdrowotnych.',
-      'Motyw finansowy: Zmieniony i podpisany zaledwie kilkanaście godzin wcześniej testament brutalnie wydziedziczał jedynego syna ofiary, przekazując 100% wartych dziesiątki milionów złotych udziałów w kancelarii na rzecz obcej fundacji charytatywnej.'
+      'Protokół toksykologiczny: Cyjanek potasu w stężeniu śmiertelnym dodano bezpośrednio do czarnej kawy. Espresso zaparzono o 8:00 z profesjonalnego ekspresu w zamkniętym aneksie gabinetu, do którego dostęp zabezpieczony był kartą zbliżeniową.',
+      'Zapis z monitoringu i systemu HR: Asystentka Monika, do której obowiązków należało parzenie kawy, tego jednego dnia nie stawiła się w biurze – o 7:30 rano wysłała maila z prośbą o urlop na żądanie.',
+      'Analiza cywilnoprawna: Zmieniony dokument testamentowy całkowicie wydziedziczał jedynego syna ofiary, alokując 100% udziałów (wartych kilkadziesiąt milionów) na poczet nowo powstałej fundacji charytatywnej.'
     ],
-    hint: 'Zwolniona asystentka jeszcze nie zdążyła się o tym dowiedzieć, gdy brała urlop, więc morderstwo z zemsty tego ranka odpada. Poszukaj osoby, która z dnia na dzień straciła gwarancję życia w luksusie i miała fizyczną szansę być na miejscu.',
-    labItem: 'Lekko nadpalony niedopałek kubańskiego cygara znaleziony na odizolowanej klatce schodowej przy tylnym wejściu pożarowym do biurowca.',
+    hint: 'Asystentka fizycznie nie wiedziała jeszcze o własnym zwolnieniu z pracy, gdyż dokumenty leżały w kadrach, więc morderstwo z zemsty tego ranka traci logikę. Szukaj osoby, która z dnia na dzień zbankrutowała w świetle prawa i mogła być zdesperowana, aby nowy testament nigdy nie wszedł w obieg.',
+    labItem: 'Częściowo nadpalony niedopałek prestiżowego kubańskiego cygara zabezpieczony na klatce schodowej przy tylnym wejściu pożarowym.',
     labCost: 300,
-    labResult: 'Zaawansowane profilowanie DNA zabezpieczone ze śliny na ustniku cygara wykazuje 99.9% zgodności z bezpośrednim krewnym zmarłego w linii prostej męskiej. Pracownicy fizyczni, asystentki i konkurencja zostają ostatecznie wykluczeni z grona palaczy przebywających na klatce schodowej.',
+    labResult: 'Zaawansowane profilowanie genetyczne (analiza STR) DNA wyizolowanego ze śliny na ustniku cygara wykazuje 99.9% zgodności z profilem bezpośredniego krewnego zmarłego w linii męskiej. Asystentki i prawnicy konkurencji zostają definitywnie wykluczeni z grona palaczy na tej klatce.',
     suspects: [
-      { name: 'Asystentka Monika', motive: 'Zwolniona dyscyplinarnie dzień przed śmiercią (dokumenty przygotowano w HR, choć oficjalnie jeszcze o tym nie wiedziała).' },
-      { name: 'Konkurencyjny Mecenas', motive: 'Od lat prowadził bezpardonową wojnę o przejęcie najważniejszych, najbogatszych klientów korporacyjnych zmarłego.' },
-      { name: 'Piotr (Syn ofiary)', motive: 'Dowiedział się o utracie wielomilionowego majątku. Prowadzi wystawny tryb życia i na cito potrzebował ogromnej gotówki na spłatę narastających długów u ludzi z tzw. miasta.' },
-      { name: 'Była Żona', motive: 'Toczyła przedłużające się w nieskończoność spory majątkowe i prawne z przeszłości o podział zysków z wczesnych lat firmy.' },
-      { name: 'Sprzątaczka', motive: 'Mimo ścisłych procedur bezpieczeństwa miała pełen fizyczny dostęp do gabinetu i ekspresu do kawy w godzinach porannych.' }
+      { name: 'Asystentka Monika', motive: 'Przygotowano dla niej zwolnienie dyscyplinarne (oficjalnie dokumenty nie zostały jej jeszcze doręczone).' },
+      { name: 'Konkurencyjny Mecenas', motive: 'Prowadził bezpardonową wojnę o przejęcie najbogatszych klientów korporacyjnych zmarłego.' },
+      { name: 'Piotr (Syn ofiary)', motive: 'Dowiedział się o całkowitym wydziedziczeniu. Prowadzi wystawny tryb życia i jest winny niebezpiecznym lichwiarzom ponad 2 miliony złotych.' },
+      { name: 'Była Żona', motive: 'Toczyła przedłużające się sprawy sądowe o podział zysków z wczesnych lat działania kancelarii.' },
+      { name: 'Sprzątaczka', motive: 'Posiadała uniwersalną kartę dostępu Master, co dawało jej nieograniczony dostęp do ekspresu i gabinetu rano.' }
     ],
     correctSuspectIndex: 2, // Piotr
     evidenceList: [
-      'Brak obecności asystentki w pracy od samego rana.',
-      'Nowy testament przekazujący wszystko fundacji charytatywnej.',
-      'Bezsporne DNA syna zidentyfikowane na niedopałku cygara przy tylnym wejściu.',
-      'Zabezpieczone odciski palców sprzątaczki na uchwycie ekspresu do kawy.',
-      'Zeznania i groźby konkurencji wypowiadane publicznie w środowisku prawniczym.'
+      'Logi systemu HR udowadniające nieobecność asystentki w biurze.',
+      'Szkic nowego testamentu wskazujący fundację jako jedynego spadkobiercę.',
+      'Bezbłędny profil DNA syna zidentyfikowany na niedopałku cygara przy tylnym wejściu pożarowym.',
+      'Zabezpieczone odciski palców sprzątaczki na uchwycie ekspresu ciśnieniowego.',
+      'Groźby karalne wypowiadane przez konkurencyjnego mecenasa zarejestrowane na dyktafonie ofiary.'
     ],
     correctEvidenceIndex: 2,
-    solvedMessage: 'Rewelacyjna dedukcja detektywie. Piotr dowiedział się o zmianie testamentu od przekupionego wcześniej pracownika notariatu. Zakradł się wcześnie rano tylnym wejściem pożarowym, odpalił z nerwów cygaro na klatce, po czym wszedł do gabinetu i dolał trucizny do kawy zanim ktokolwiek pojawił się w biurze. Wszystko po to, by najnowszy testament nie zdążył wejść w obieg prawny.'
+    solvedMessage: 'Rewelacyjna dedukcja detektywie. Piotr dowiedział się o zmianie testamentu od przekupionego aplikanta w notariacie. Zakradł się wcześnie rano tylnym wejściem pożarowym, odpalił z nerwów cygaro na klatce, wszedł do gabinetu i dolał trucizny do kawy. Zrobił to, zanim zaktualizowany akt notarialny zdążył zostać procesowo wprowadzony do obrotu.'
   },
   {
     id: 'case_3', title: 'Krew na Śródce', type: 'Miejski Kryminał', difficulty: 'Średnia', reward: 450, minRankLevel: 1,
-    intro: 'Klimatyczna i zazwyczaj spokojna uliczka na poznańskiej Śródce, tuż za słynnym, trójwymiarowym muralem. W kałuży krwi obok zaparkowanego w cieniu nowiutkiego Porsche odnaleziono zwłoki 40-letniego właściciela modnej restauracji fusion. Otoczenie wskazuje na panikę i brutalną szarpaninę – poprzewracane kubły i porysowana karoseria auta. Złodziej zabrał wypchany gotówką portfel, jednak technik na miejscu zbrodni odrzucił motyw czysto rabunkowy, zwracając uwagę na precyzyjny, geometryczny i makabryczny kształt pęknięcia czaszki ofiary, sugerujący użycie wysoce niecodziennego narzędzia zbrodni.',
+    intro: 'RAPORT KRYMINALISTYCZNY: Śródka, Poznań. W bocznej alejce za muralem odnaleziono zmasakrowane ciało 40-letniego właściciela modnej restauracji fusion. Złodziej zabrał portfel ofiary, próbując upozorować typowy rozbój z użyciem siły. Jednakże, lekarz medycyny sądowej obecny na miejscu odrzuca ten motyw. Uwagę techników zwraca precyzyjny, geometryczny i niezwykle ciężki charakter pęknięcia kości potylicznej czaszki, sugerujący użycie narzędzia zbrodni o nietypowej dla ulicznych bójek specyfikacji fizycznej.',
     clues: [
-      'Analiza danych chmurowych z rozbitego smartfona ofiary: Odtworzono ostatnią wiadomość SMS, wysłaną do podejrzanego dłużnika. Jej treść brzmiała agresywnie: "Nie mam teraz tych pieniędzy, poczekaj tydzień. Te twoje zagraniczne proszki, odżywki i suplementy to czysty syf, nikomu tego tu nie wcisnę".',
-      'Raport patologa: Przyczyną nagłego zgonu było pojedyncze, miażdżące uderzenie w potylicę tępym narzędziem. Kształt rany jest charakterystyczny – to głębokie półkole, które dziwnie kończy się absolutnie płaskim spodem, co wyklucza tradycyjne kije bejsbolowe, rurki hydrauliczne czy młotki.',
-      'Notatka z wywiadu środowiskowego: Śledczy ustalili, że żona denata ukrywała głośny romans z jednym z wytypowanych przez policję podejrzanych. Mężczyzna ten był wielokrotnie widywany pod jej domem, i nigdy nie rozstawał się z potężną, wypchaną ciężkim żelastwem sportową torbą podróżną, którą zawsze woził na tylnym siedzeniu auta.'
+      'Analiza cybernetyczna sprzętu: Z chmury iCloud powiązanej z rozbitym telefonem ofiary wyciągnięto ostatnią zapisaną wiadomość SMS do dłużnika: "Nie mam tych pieniędzy, poczekaj tydzień. Te twoje zagraniczne odżywki i podejrzane proszki to syf, nikomu tego tu nie wcisnę".',
+      'Dokładna obdukcja patologiczna: Czaszka ofiary posiada wgniecenie o głębokim, półokrągłym kształcie, które kończy się absolutnie gładkim, płaskim dnem u podstawy uderzenia. Taki profil uderzeniowy wyklucza tradycyjne kije bejsbolowe, pręty zbrojeniowe czy trzonki siekier.',
+      'Akta wywiadu środowiskowego: Żona denata ukrywała głośny romans z jednym z podejrzanych. Świadkowie zeznają, że mężczyzna ten porusza się SUV-em, na którego tylnej kanapie zawsze przewozi sprzęt o skrajnie dużej wadze własnej.'
     ],
-    hint: 'Zastanów się, co mogłoby zostawić w czaszce ślad przypominający kulę armatnią ściętą na płasko u podstawy. Narzędzie zbrodni ważyło kilkadziesiąt kilogramów i na pewno nie jest to typowa broń z ulicy czy sprzęt kuchenny.',
-    labItem: 'Odprysk czarnej, niezwykle twardej gumy technicznej zabezpieczony w fałdach marynarki przygniecionego ciała.',
+    hint: 'Skup się na fizycznym profilu narzędzia zbrodni. Półokrągła, żeliwna kula ścięta płasko u podstawy, ważąca dziesiątki kilogramów... Pistolet czy nóż szefa kuchni nijak się mają do tak brutalnych obrażeń miażdżących.',
+    labItem: 'Odprysk czarnej, utwardzonej gumy technicznej zabezpieczony pincetą w fałdach marynarki przygniecionego ciała.',
     labCost: 300,
-    labResult: 'Analiza w laboratorium materiałoznawstwa potwierdziła, że polimer to fragment grubej powłoki ochronnej powszechnie stosowanej przy produkcji profesjonalnych, żeliwnych odważników treningowych typu Kettlebell o wadze 24 kg.',
+    labResult: 'Analiza materiałoznawcza i widmo spektroskopowe potwierdzają, że polimer to fragment powłoki ochronnej z poliuretanu, powszechnie stosowanej przy odlewaniu profesjonalnych, żeliwnych odważników treningowych typu Kettlebell (waga szacowana: 24 kg).',
     suspects: [
-      { name: 'Diler (Krystian)', motive: 'Ogromne długi ofiary wynikające z obrotu nielegalnymi substancjami pobudzającymi w lokalu. Krystian jest znany z tego, że zastrasza ludzi bronią palną i nosi pistolet.' },
-      { name: 'Konkurent z sąsiedniej restauracji', motive: 'Chora, wieloletnia zawiść i brudna rywalizacja o klientów i pracowników. Widziany wielokrotnie z profesjonalnym, stalowym zestawem japońskich noży szefa kuchni w neseserze.' },
-      { name: 'Trener Personalny', motive: 'Niekontrolowana agresja i potajemny romans z żoną ofiary. Świadkowie potwierdzają, że zawsze wozi w bagażniku żeliwne, ciężkie Kettlebells na swoje treningi plenerowe.' },
-      { name: 'Lichwiarz', motive: 'Brak terminowej spłaty gigantycznej pożyczki zaciągniętej na poczet nowej restauracji. Do windykacji używa drewnianego kija bejsbolowego.' },
-      { name: 'Agresywny Biegacz', motive: 'Wdał się w chuligańską awanturę i pokłócił się z ofiarą na ulicy tuż przed jej śmiercią z powodu zablokowanego chodnika.' }
+      { name: 'Diler (Krystian)', motive: 'Ogromne długi zmarłego za nielegalne substancje pobudzające wprowadzane do lokalu. Krystian jest bezwzględny, nosi broń palną i kastety.' },
+      { name: 'Konkurent z sąsiedniej restauracji', motive: 'Chora rywalizacja o klientów. Zawsze nosi przy sobie luksusowy, stalowy zestaw japońskich noży szefa kuchni w aluminiowym neseserze.' },
+      { name: 'Trener Personalny', motive: 'Niekontrolowana agresja wywołana sterydami oraz romans z żoną ofiary. Zawsze wozi w samochodzie ciężkie żeliwne odważniki Kettlebells do treningów plenerowych z klientami.' },
+      { name: 'Lichwiarz', motive: 'Odzyskiwanie gigantycznej pożyczki. Do rutynowej windykacji długów wykorzystuje aluminiowy kij bejsbolowy.' },
+      { name: 'Agresywny Biegacz', motive: 'Chuligańska awantura drogowa – pokłócił się z ofiarą o zablokowany luksusowym autem chodnik tuż przed godziną śmierci restauratora.' }
     ],
     correctSuspectIndex: 2, // Trener
     evidenceList: [
-      'Wiadomość z chmury o rosnących długach za narkotyki i podejrzane proszki.',
-      'Fizyczny ślad powłoki żeliwnego Kettlebella w pełni pasujący do płaskiego dnie rany czaszki.',
-      'Zabezpieczony profesjonalny zestaw japońskich noży gastronomicznych w pobliskim lokalu.',
-      'Drewniany kij bejsbolowy odnaleziony podczas przeszukania bagażnika lichwiarza.',
-      'Zniknięcie portfela ofiary i u upozorowanie motywu rabunkowego na Śródce.'
+      'Kopia wiadomości SMS o rosnących długach za substancje psychoaktywne.',
+      'Dowód z autopsji wskazujący na rany zadane przez żeliwny odważnik Kettlebell w połączeniu z odpryskiem polimeru z ubrań ofiary.',
+      'Raport o zabezpieczonym zestawie noży gastronomicznych pokrytych niezidentyfikowaną krwią.',
+      'Analiza uderzeń kijem bejsbolowym sporządzona przez biegłego z zakresu balistyki.',
+      'Fakt zniknięcia portfela mający potwierdzić motyw rabunkowy w tej dzielnicy.'
     ],
     correctEvidenceIndex: 1,
-    solvedMessage: 'Celny strzał. Zwykły nóż czy kij nie zostawiłyby tak specyficznej, półokrągłej rany z płaskim spodem, a odprysk gumy był ostatecznym gwoździem do trumny. Trener personalny wpadł w furię po kłótni na ulicy o żonę ofiary i użył 24-kilogramowego odważnika jako improwizowanej, brutalnej broni.'
+    solvedMessage: 'Celny strzał. Zwykły nóż czy drewniany kij z pewnością nie zostawiłyby tak specyficznej, półokrągłej rany z płaskim spodem. Odprysk poliuretanowej gumy był gwoździem do trumny z mosiądzu. Trener personalny wpadł w sterydową furię i użył 24-kilogramowego odważnika jako improwizowanej broni obuchowej.'
   },
   {
     id: 'case_4', title: 'Tragiczny Build', type: 'Cyber-Thriller', difficulty: 'Trudna', reward: 650, minRankLevel: 1,
-    intro: 'Klaustrofobiczna, głośna i lodowato zimna serwerownia poznańskiego startupu w piwnicach biurowca Bałtyk. Ciało 32-letniego Głównego Inżyniera Oprogramowania (Senior Developera) znaleziono wciśnięte w wąską szczelinę między szafami krosowniczymi. Brak kamer wewnątrz pomieszczenia sprawia, że dochodzenie opiera się całkowicie na cyfrowych logach. Policja informatyczna odkrywa przerażający zbieg okoliczności: dokładnie w szacowanym czasie zgonu, o godzinie 01:14 w nocy, ktoś zainicjował krytyczne i nieautoryzowane wdrożenie kodu (deploy na serwerach Vercel) pomijając wszelkie systemy zabezpieczeń i przeglądów kodu. To działanie doprowadziło do natychmiastowego uszkodzenia bazy i gigantycznych strat giełdowych firmy.',
+    intro: 'SYGNATURA AKT CYBER: 014/VC/2026. Klaustrofobiczna i lodowata serwerownia poznańskiego startupu finansowego. Ciało Głównego Inżyniera (Senior Developera) wciśnięte między szafy krosownicze. Brak nagrań z monitoringu wewnętrznego zmusza wydział do analizy logów zdalnych. Zabezpieczone serwery rejestrują przerażający ciąg zdarzeń: dokładnie o godzinie 01:14 (szacowany czas zgonu na podstawie temperatury ciała), z wewnątrz sieci wywołano nieautoryzowane wdrożenie wadliwego kodu bezpośrednio na platformę Vercel (Production Deploy), łamiąc wszelkie pipeline\'y bezpieczeństwa i odcinając dostęp milionom użytkowników platformy.',
     clues: [
-      'Biegły informatyk sprawdził repozytorium GitHub: Plik, który został celowo wepchnięty na produkcję i doprowadził do awarii, zawierał jeden krytyczny, banalny, wręcz amatorski błąd składniowy na samym końcu komponentu. System logował błąd parsowania o brzmieniu: "Unexpected }".',
-      'Wywiad wśród programistów firmy wykazuje jednoznacznie, że cały zespół od lat pracuje na automatycznych linterach i formaterach wymuszających czysty kod. Poza jedną, jedyną osobą, która przez swoje niechlujstwo i ręczne edytowanie plików w notatniku notorycznie psuje kod zespołu dublując i nie domykając nawiasów klamrowych.',
-      'Kluczowy dowód ze Slacka: Ofiara tuż przed śmiercią groziła na kanale menedżerskim, że już następnego ranka natychmiast dyscyplinarnie zwolni pracownika odpowiedzialnego za bezustanne ucinanie kodu, ponieważ jego brak kompetencji zaczął grozić utratą ważnych kontraktów.'
+      'Analiza pliku źródłowego z GitHuba: Narzędzia kryminalistyczne potwierdzają, że plik, który w ułamku sekundy zniszczył produkcję, posiadał banalny, wręcz amatorski błąd składniowy – zduplikowaną klamrę. Serwery kompilujące zwróciły log o treści: "Transform failed with 1 error: Unexpected }".',
+      'Wywiad środowiskowy (IT): Zespół zmarłego używa zautomatyzowanych rygorystycznych linterów (Prettier/ESLint), które blokują tego typu usterki. Wyjątkiem w korporacji jest jedna, uparta osoba, która z braku doświadczenia modyfikuje kod bezpośrednio w notatniku tekstowym, notorycznie wywołując katastrofy z niedomkniętymi znakami.',
+      'Odzyskane dane komunikatora: Na firmowym kanale Slack ofiara napisała przed północą wiadomość do zarządu: "Mam dość ignorancji tego dzieciaka. Jutro rano wyrzucam go dyscyplinarnie, nie potrafi nawet usunąć podwójnej klamry na końcu funkcji".'
     ],
-    hint: 'Morderca działający pod wpływem szaleńczego stresu próbował zatwierdzić psujący się kod i zatuszować morderstwo awarią systemu, ale jego amatorskie nawyki wzięły górę. Szukaj kogoś, kto ma historycznie udokumentowane problemy z domykaniem klamer kodu w Reakcie.',
-    labItem: 'Lekko zakrwawiona i pokryta potem, bezprzewodowa klawiatura mechaniczna leżąca na przenośnym stanowisku zasilania awaryjnego w samym sercu serwerowni.',
+    hint: 'Zabójca spanikował i próbował wykorzystać konsolę do wdrożenia zepsutego kodu, aby zatrzeć ślady morderstwa wywołaniem globalnej awarii. Szukaj osoby, która nie korzysta z profesjonalnych narzędzi, pisze w notatniku i ma historycznie udokumentowany, powtarzający się problem z klamrami w kodzie.',
+    labItem: 'Pokryta potem i mikroskopijnymi śladami krwi, profesjonalna klawiatura mechaniczna leżąca na zasilaczu UPS w strefie zero serwerowni.',
     labCost: 300,
-    labResult: 'Laboratorium daktyloskopijne używając proszku magnetycznego zabezpieczyło jeden wyraźny, spocony odcisk palca dokładnie na klawiszu "Shift" i klawiszu nawiasu zamykającego "}". Kształt linii papilarnych nie pokrywa się z odciskami zamordowanego inżyniera.',
+    labResult: 'Laboratorium daktyloskopijne, przy użyciu proszku magnetycznego, wyizolowało wyraźny odcisk palca naniesiony pod ogromnym naciskiem dokładnie na klawisz "Shift" oraz na klawisz prawego nawiasu klamrowego "}". Wzór linii papilarnych kategorycznie wyklucza zamordowanego inżyniera.',
     suspects: [
-      { name: 'Project Manager', motive: 'Zmarły inżynier swoim perfekcjonizmem znacząco opóźniał oddanie projektu klientowi. PM jednak zupełnie nie zna się na technologii i nie potrafiłby nawet otworzyć terminala wdrożeniowego.' },
-      { name: 'Cyber-Włamywacz', motive: 'Klasyczna, bezwzględna kradzież wrażliwych baz danych firmy z danymi klientów VIP. Według analityków sieci atak przeprowadzano jednak w całości zdalnie, rutując IP z terytorium Chin.' },
-      { name: 'UX Designer', motive: 'Ciągłe, agresywne kłótnie z ofiarą o ignorowanie jego wytycznych dotyczących palety barw i nieprawidłowych gradientów w systemie.' },
-      { name: 'Stażysta Frontend', motive: 'Panicznie bał się zwolnienia z pierwszej poważnej pracy w IT. Znany był w firmie z tego, że ignoruje lintery, pisze na brudno i wkleja zepsute klamry, przez co wywalał już wewnętrzne środowiska testowe.' },
-      { name: 'DevOps Engineer', motive: 'Zażarty i długotrwały konflikt personalny o nadawanie ostatecznych uprawnień (prawa ROOT) do chmury obliczeniowej, co stwarzało ryzyko utraty władzy.' }
+      { name: 'Project Manager', motive: 'Zmarły inżynier swoim perfekcjonizmem znacząco opóźniał oddanie projektu klientowi. PM jednak zupełnie nie zna technologii i nie wiedziałby nawet jak uruchomić terminal.' },
+      { name: 'Cyber-Włamywacz', motive: 'Wielomilionowa kradzież wrażliwych baz danych firmy z danymi klientów VIP. Według analityków SIEM atak przeprowadzano w całości zdalnie, rutując IP z terytorium Chin.' },
+      { name: 'UX Designer', motive: 'Agresywne kłótnie z ofiarą o notoryczne ignorowanie wytycznych graficznych dotyczących palety barw i nieprawidłowych gradientów w arkuszach CSS.' },
+      { name: 'Stażysta Frontend', motive: 'Panicznie bał się zwolnienia z pierwszej pracy w IT. Znany w zespole z tego, że ignoruje ostrzeżenia IDE, pisze ręcznie i regularnie wkleja zepsute klamry, przez co wywalał już w przeszłości środowiska dev.' },
+      { name: 'DevOps Engineer', motive: 'Długotrwały, toksyczny konflikt o zarządzanie dostępami (prawa ROOT) do infrastruktury chmurowej stwarzający zagrożenie dla pozycji w firmie.' }
     ],
     correctSuspectIndex: 3, // Stażysta
     evidenceList: [
-      'Logi ataków DDoS wskazujące na zagraniczne adresy IP z Chin.',
-      'Potwierdzony brak elementarnej znajomości pisania kodu przez Project Managera.',
-      'Fizyczny, spocony odcisk palca pozostawiony przez stażystę dokładnie na klamrze zamykającej "}" na klawiaturze z miejsca zbrodni.',
-      'Szerokie uprawnienia dostępowe do infrastruktury chmurowej należące do DevOpsa.',
-      'Rażące błędy estetyczne i zły kontrast kolorów w plikach CSS ignorowanych przez ofiarę.'
+      'Logi analizy zagrożeń wykazujące zmasowany ruch sieciowy IP pochodzący z Chin.',
+      'Potwierdzony technicznie brak elementarnej wiedzy do modyfikacji kodu źródłowego u Managera.',
+      'Daktyloskopijny dowód z klawiatury – odcisk palca stażysty pozostawiony pod wpływem silnego stresu bezpośrednio na klamrze zamykającej "}".',
+      'Prawa ROOT do chmury obliczeniowej przydzielone inżynierowi DevOps.',
+      'Błędy w plikach CSS powodujące nieczytelność strony dla osób niedowidzących.'
     ],
     correctEvidenceIndex: 2,
-    solvedMessage: 'Gratulacje, świetnie połączone fakty. Zdesperowany stażysta, wiedząc, że rano zostanie zwolniony, przyszedł błagać szefa o litość. Kiedy ten odmówił, stażysta zabił go, po czym w szaleńczej panice próbował wepchnąć losowy kod, by upozorować gigantyczną awarię systemu odwracającą uwagę. Brak linterów i zły nawyk wciskania zduplikowanej klamry zostawił fizyczny ślad na klawiaturze i fatalny błąd w logach Vercela, stając się jego żenującym gwoździem do trumny.'
+    solvedMessage: 'Znakomita analiza danych. Zdesperowany stażysta, wiedząc, że o świcie zostanie wyrzucony z wilczym biletem, przyszedł błagać szefa o litość. Kiedy ten odmówił, stażysta użył siły fizycznej. W szaleńczej panice próbował wepchnąć losowy kod do repozytorium, by upozorować awarię krytyczną odwracającą uwagę. Stres i brak linterów zadecydowały o wciśnięciu zduplikowanej klamry "}", co pozostawiło fizyczny ślad na klawiaturze i fatalny komunikat w logach narzędzia Vercel. Awans masz w kieszeni.'
   },
   {
     id: 'case_5', title: 'Tajemnica Domków nad Morzem', type: 'Zbrodnia Zuchwała', difficulty: 'Trudna', reward: 700, minRankLevel: 2,
-    intro: 'Głucha, po-sezonowa cisza w nadmorskiej miejscowości Żydowo. W luksusowych, opuszczonych na zimę domkach letniskowych doszło do arcydziwnej, niemalże iluzjonistycznej i zuchwałej kradzieży bezcennych dokumentów operacyjnych i akt notarialnych. Zamki i drzwi w opancerzonym domku były zupełnie nienaruszone. Po wykluczeniu teorii o spisku wewnątrz agencji ochrony, policjanci z niedowierzaniem stwierdzają, że złodziej wpełzł i wyczołgał się ze zdobyczą z powrotem przez wąski, uchylony zaledwie pod kątem lufcik okienny znajdujący się wysoko pod sufitem. Sprawca odjechał w mrok, zostawiając policji jedną, kluczową zagadkę anatomiczną.',
+    intro: 'NOTATKA INSPEKTORA WIDMO: Głucha, po-sezonowa zima w nadmorskiej miejscowości wypoczynkowej Żydowo. W luksusowym, opuszczonym domku inwestycyjnym doszło do rzadko spotykanej, zuchwałej i precyzyjnej kradzieży bezcennych akt notarialnych oraz planów zagospodarowania przestrzennego. Analiza bezpieczeństwa wykazała, że ryglowane zamki antywłamaniowe oraz pancerne drzwi frontowe pozostały w stanie nietkniętym i zaplombowanym. Jedyną drogą infiltracji i ucieczki okazał się wciśnięty głęboko we framugę pod sufitem wąziutki lufcik wentylacyjny, którego szerokość wprawiła techników w osłupienie.',
     clues: [
-      'Pomiary fizyczne wejścia: Eksperci techniczni przeprowadzili symulację gabarytową – okno, przez które z gracją wślizgnął się sprawca, było niezwykle ciasne i wąskie. Oszacowano, na podstawie układu kości barkowych, że zdesperowany włamywacz musiał być szczupły, sprawny i nie mógł ważyć ani grama więcej niż 86 kg, bo zaklinowałby się w ramie na amen.',
-      'Porzucony dokument: Obok rozsypanej na posadzce ziemi z butów, technicy policyjni podnieśli bardzo precyzyjnie rozpisany plan treningowo-dietetyczny z licznikiem kilokalorii. Z odręcznych notatek na marginesach wynikało czarno na białym, że właściciel rozpiski poddał się w ostatnich miesiącach morderczemu wyzwaniu – za cel postawił sobie zejście z wysokiej wagi 98 kg na wymarzone, odtłuszczone 85 kg.',
-      'Bodziec zapachowy w pokoju: Pierwsi funkcjonariusze interwencyjni raportowali w protokole, że w zamkniętym, dusznym pokoju z sejfem zamiast zapachu morskiej bryzy długo unosił się niezwykle intensywny, chemiczny aromat potu zmieszanego z syntetyczną, owocową odżywką białkową.'
+      'Kalkulacja biomechaniczna otwarcia: Inżynierowie przeprowadzili fizyczną symulację wejścia. Lufcik jest na tyle wąski, że uwzględniając strukturę układu kostnego (szerokość obojczyków), zdesperowany sprawca musiał odznaczać się niespotykanie niską zawartością tkanki tłuszczowej i jego waga absolutnie nie mogła przekraczać krytycznej bariery 86 kilogramów, w przeciwnym razie uwiązłby w ramie na śmierć.',
+      'Znaleziony dokument operacyjny: Pod oknem sprawca upuścił skrupulatnie prowadzony dziennik kalorii i plan treningowy. Odręczne, nerwowe notatki na marginesach dowodziły, że właściciel dziennika narzucił sobie wojskowy wręcz rygor w jednym, fanatycznym celu: bezwzględnym zejściu z wysokiej masy 98 kg na precyzyjnie ustalone i utrzymane 85 kg.',
+      'Zabezpieczenie trasy węchowej: Psy tropiące natychmiast wyczuły w zamkniętym, dusznym pokoju z sejfem nienaturalnie ostre stężenie syntetycznego zapachu fermentującego potu, wymieszanego z silnie owocową odżywką na masę białkową.'
     ],
-    hint: 'Zwykły chudy włamywacz nie gubi planów treningowych. Z kolei ociężały inwestor zaklinowałby się w framudze po kilku centymetrach. Szukaj osoby, u której upór i drakońska redukcja ogromnej wagi zbiegły się w czasie, pozwalając na wykonanie tak brawurowego fizycznie numeru.',
-    labItem: 'Kropla gęstego, zaschniętego potu zabezpieczona na plastikowej ramie ciasnego lufcika okiennego.',
+    hint: 'Zwykły, chudy kieszonkowiec nie potrzebuje dzienników kalorii i ostrej redukcji wagi, bo z natury jest niewielki. Z kolei otyły inwestor fizycznie by się udusił we framudze okna. Poszukuj osoby, u której nieludzki upór, drakońska dieta i błyskawiczne spalenie ponad 10 kilogramów wagi zbiegły się w czasie ze zbrodnią.',
+    labItem: 'Gęsta kropla zaschniętej ludzkiej wydzieliny potowej, zeskrobana sterylnym wacikiem prosto z ostrej krawędzi plastikowej ramy lufcika.',
     labCost: 300,
-    labResult: 'Częstotliwość analizy spektrometrycznej udowodniła, że wydzielina potowa zawiera gigantyczne stężenie specyficznego aminokwasu (kreatyny) oraz ciał ketonowych typowych dla profesjonalnych atletów i osób na bardzo ostrej, zdeterminowanej redukcji sportowej.',
+    labResult: 'Częstotliwość analizy spektrometrycznej oraz chromatografia cieczowa (HPLC) bezlitośnie udowodniły, że kwas mlekowy w wydzielinie potowej zmieszany był z gigantycznym stężeniem kreatyny i ciał ketonowych – markerów biologicznych występujących wyłącznie u kulturystów znajdujących się w stanie długotrwałej, rygorystycznej redukcji tkanki tłuszczowej.',
     suspects: [
-      { name: 'Krystian (Drobny Złodziejaszek)', motive: 'Seryjny, lokalny włamywacz z wielokrotnymi wyrokami. Waży zaledwie 70 kg, z natury bardzo chudy patyk, nigdy w życiu nie przekroczył progu siłowni i nie używa suplementów.' },
-      { name: 'Konkurencyjny Inwestor', motive: 'Zależało mu strategicznie na zdobyciu wglądu do rzutów i akt własności pobliskich gruntów pod ogromny kurort. Mężczyzna cierpi jednak na otyłość, nosi rozmiar ubrań XXL i waży ponad 120 kg.' },
-      { name: 'Krzysztof (Bywalec Siłowni)', motive: 'Niesamowicie zdeterminowany na swój cel. Od połowy listopada wprowadził brutalną dietę i schudł z masy 98 kg na stabilne 85 kg. Miał silny prywatny motyw do sprawdzenia papierów gruntowych w tych domkach.' },
-      { name: 'Samotny Plażowicz', motive: 'Notorycznie kręcił się wokół ogrodzonych, prywatnych posesji domków po zmroku z wykrywaczem metali, rzekomo szukając zgubionego zegarka żony.' },
-      { name: 'Lokalny Stróż Nocny', motive: 'Jako szef ochrony dysponuje pękiem kluczy-masterów otwierających frontowe i tylne drzwi do każdego z domków. Zarabia najniższą krajową i tonie w niespłaconych pożyczkach z parabanków.' }
+      { name: 'Krystian (Drobny Złodziejaszek)', motive: 'Seryjny i bezmyślny włamywacz z wielokrotnymi wyrokami. Posiada wagę zaledwie 70 kg, z natury ektomorfik, który w swoim życiu nie przekroczył progu profesjonalnej siłowni.' },
+      { name: 'Konkurencyjny Inwestor', motive: 'Zależało mu w pełni strategicznie na zdobyciu tajnego wglądu do rzutów i akt własności pobliskich gruntów. Mężczyzna jest jednak klinicznie otyły i waży blisko 120 kg przy rozmiarze ubrań XXL.' },
+      { name: 'Krzysztof (Zmotywowany Bywalec Siłowni)', motive: 'Z niewyjaśnionym uporem wprowadził w połowie listopada brutalną dietę, skutecznie i szybko zbijając wagę z 98 kg do 85 kg. Według wywiadów, bardzo personalnie zależało mu na papierach gruntowych trzymanych w tym konkretnie domku.' },
+      { name: 'Samotny Plażowicz', motive: 'Notorycznie i podejrzanie kręcił się wokół opuszczonych posesji po zmroku, argumentując policji, że testuje nowy model wykrywacza metali.' },
+      { name: 'Lokalny Stróż Nocny', motive: 'Zarabia najniższą krajową i tonie w niespłaconych pożyczkach z tzw. parabanków. Jako szef lokalnej agencji ochrony dysponuje legalnie pękiem kluczy-masterów otwierających każde frontowe drzwi w ośrodku.' }
     ],
     correctSuspectIndex: 2, // Krzysztof
     evidenceList: [
-      'Fakt posiadania oryginalnych kluczy do drzwi wejściowych przez stróża nocnego – włamanie okienne traci dla niego logiczny sens.',
-      'Naturalnie niska waga i wątła budowa Krystiana nie pasująca do znalezionych planów ostrej redukcji.',
-      'Połączenie potu z kreatyną na ramie oraz bezsporny fakt brawurowego, celowego zrzucenia przez oskarżonego wagi z 98 kg na 85 kg, co uczyniło ten wyczyn biomechanicznie możliwym.',
-      'Gigantyczny rozmiar ubrań i waga inwestora dyskwalifikująca jego ciało z możliwości przejścia przez małą lukę.',
-      'Znaleziony nieopodal płotu zabrudzony rdzą i piaskiem amatorski wykrywacz metali.'
+      'Pęk legalnych kluczy Master u stróża czyniący przedzieranie się przez lufcik karkołomnym absurdem.',
+      'Naturalnie niska, wyniszczona waga Krystiana całkowicie przecząca rozpisanym morderczym dietom.',
+      'Biegła medycyna sportowa łącząca pot nasycony kreatyną z udokumentowanym, gigantycznym spadkiem wagi Krzysztofa z 98 na 85 kg, co precyzyjnie wpasowało go w matematyczne ramy okna.',
+      'Skrajnie wysokie BMI i waga 120 kg inwestora uniemożliwiające umieszczenie nawet barku w oknie.',
+      'Odnaleziony sprzęt elektroniczny zakwalifikowany przez techników jako cywilny wykrywacz metali z zardzewiałą cewką.'
     ],
     correctEvidenceIndex: 2,
-    solvedMessage: 'Znakomity tok rozumowania detektywie. Ostra ambicja na zrzucenie kilogramów przyniosła Krzysztofowi podwójny, niespodziewany efekt – formę życia oraz idealne, graniczne parametry klatki piersiowej, które umożliwiły mu karkołomne prześlizgnięcie się przez malutki lufcik. Gdyby ważył kilogram więcej, utknąłby na miejscu zbrodni.'
+    solvedMessage: 'Znakomity tok rozumowania i rzetelne wnioskowanie, detektywie. Ostra ambicja na zrzucenie kilogramów przyniosła Krzysztofowi podwójny, niespodziewany w skutkach efekt – wypracował formę życia i co najważniejsze, uzyskał absolutnie graniczne parametry klatki piersiowej, które umożliwiły mu karkołomne prześlizgnięcie się przez wąski lufcik wentylacyjny z dokumentami w zębach. Gdyby owego dnia ważył choćby jeden kilogram więcej, udusiłby się w ramie na miejscu zbrodni.'
   },
   {
     id: 'case_6', title: 'Morderstwo na Jeżycach', type: 'Spisek Deweloperski', difficulty: 'Ekspert', reward: 900, minRankLevel: 3,
-    intro: 'Głucha noc i ostre światła kogutów policyjnych pod wejściem do surowego gmachu Urzędu Skarbowego Poznań-Jeżyce. Na bruku przed wejściem leży ciało bezwzględnego naczelnika wydziału budownictwa. Urzędnik słynął z braku litości dla zwykłych ludzi. Morderca przed ucieczką wdarł się jeszcze do biura ofiary, zostawiając wściekłą wiadomość – na dębowym blacie brutalnie podarł w drobne, nieczytelne strzępy kilka specjalnych wniosków o przydział długo wyczekiwanych mieszkań społecznych (w systemie TBS). W ciemnościach okoliczni mieszkańcy usłyszeli tylko ryk silnika, jednak miejski monitoring drogowców rzuca na sprawę mętne, bardzo techniczne światło.',
+    intro: 'AKTA SPECJALNE WYDZIAŁU ZABÓJSTW: Środek nocy, pulsujące światła radiowozów na bruku pod masywnym, posępnym gmachem Urzędu Skarbowego Poznań-Jeżyce. Na betonowych schodach leży martwe ciało bezlitosnego naczelnika wydziału, człowieka słynącego z pogardy wobec obywateli i cynicznego podejścia do przepisów. Zuchwały morderca nie tylko zabił, ale w napadzie szału wdarł się do biura denata. Technicy zabezpieczyli na dębowym blacie dosłownie zmielone w dłoniach, podarte na mikroskopijne skrawki prywatne wnioski o przydział mieszkań społecznych w systemie TBS. Oczami policji stają się obiektywy kamer miejskiego monitoringu, które rejestrują potężny chaos na drogach ewakuacyjnych wokół urzędu.',
     clues: [
-      'Gęsta analiza zapisu kamer miejskich z ulicy Kraszewskiego i Polnej wykazała, że z miejsca morderstwa, gwałtownie i bez wyłączania świateł, ewakuowały się dwa zupełnie różne, niepasujące do siebie samochody: nowiutki, aerodynamiczny i hybrydowy sedan Lexus GS 450h oraz stary, ciężki, terenowo-miejski SUV Ford Maverick wyposażony w potężny silnik benzynowy 3.0 V6 sprzężony ze starą automatyczną skrzynią biegów.',
-      'Kluczowe zeznanie przypadkowego palacza w oknie pobliskiej kamienicy: Świadek zarzeka się, że odgłos uciekającego z piskiem opon mordercy nie brzmiał jak wyścigowe Ferrari, ale potężnie, gardłowo i uciążliwie dudnił w ścianach budynków. Zwrócił uwagę na głośny, wibrujący rezonans wydechu pod obciążeniem.',
-      'Fakty o Lexusie podczas wstępnego zatrzymania do wyjaśnienia: Funkcjonariusze drogówki sprawdzili ciśnienie – opony Japończyka były pedantycznie napompowane równiutko do 2.7 bar. Jego kierowca fanatycznie opowiadał na przesłuchaniu, że dba o każdy kropelkę benzyny i od tygodnia wpatruje się w różnicę spalania (komputer pokazuje 7.9 l/100km, chociaż fizycznie dystrybutor leje mu 8.2 l/100km). Tak zapalony ekokierowca przysięga, że nigdy z zasady nie dodaje gwałtownie gazu do oporu.'
+      'Ekspertyza ruchu drogowego (ITD): Analitycy z monitoringu z ulicy Kraszewskiego prześledzili trajektorie dwóch aut, które wyjechały z piskiem opon z miejsca morderstwa równocześnie. Pierwszy to luksusowy, aerodynamiczny i cichy hybrydowy sedan Lexus GS 450h. Drugi pojazd to stary, potężny, amerykański Ford Maverick napędzany wolnossącym silnikiem 3.0 V6 połączonym z klasyczną, bardzo leniwą, automatyczną skrzynią biegów.',
+      'Wywiad z naocznym świadkiem akustycznym: Mieszkaniec poddasza sąsiedniej kamienicy nie widział aut w mroku, ale zeznał pod przysięgą na protokół, że ryk silnika uciekającego mordercy dudnił bardzo nietypowo. Zeznał, że słyszał "głośny, wręcz irytujący wibrujący rezonans blachy, który włączał się i wyłączał dokładnie pod specyficznym obciążeniem silnika".',
+      'Kontrola zatrzymanego Lexusa: Patrol prewencji zatrzymał Lexusa na blokadzie 5 przecznic dalej. Manometr policji wskazał pedantycznie utrzymane ciśnienie 2.7 bar w oponach. Kierowca Lexusa na przesłuchaniu fanatycznie udowadnia, że komputer pokazuje mu w jeździe miejskiej zaledwie 7.9 l/100km, podczas gdy z ręcznych wyliczeń pod dystrybutorem wychodzi mu 8.2 l/100km, dowodząc, że nigdy nie "wdepnąłby gazu w podłogę", aby uciekać z miejsca zbrodni z piskiem opon.'
     ],
-    hint: 'Zastanów się nad kulturą pracy i fizyką układów napędowych. Lexus to skomplikowana, bezstopniowa i przeraźliwie cicha hybryda optymalizowana na ekojazdę, której właściciel przelicza setne litra spalania. Przypomnij sobie legendarny "rezonans" charakterystyczny dla starego widlastego silnika (V6) pracującego na automacie. Ten ryk budzi jeżyckie kamienice.',
-    labItem: 'Silnie osmolony, pęknięty kawałek termicznego, plecionego przewodu wyrwany z osłony zaworu EGR, który odpadł z uciekającego samochodu i potoczył się po kostce brukowej.',
+    hint: 'Zintegruj wiedzę z mechaniki pojazdowej i profilowania psychologicznego. Wymuskany układ hybrydowy generuje zupełnie inne spektrum fal dźwiękowych niż stary, widlasty silnik benzynowy V6 o pojemności 3 litrów. Przypomnij sobie legendarny motoryzacyjny problem – specyficzne pasmo rezonansu blachy osłonowej pojawiające się tylko w starych Fordach między konkretnymi obrotami.',
+    labItem: 'Kawałek mocno osmolonego, plecionego przewodu izolacyjnego termicznego, wylot z zaworu recyrkulacji spalin (EGR), wyrwany z uchwytów i odnaleziony na asfalcie drogi ucieczkowej.',
     labCost: 300,
-    labResult: 'Identyfikacja z użyciem katalogów OEM i ekspertyzy ASO wykluczyła powiązanie części z nowoczesną hybrydą. Potwierdzono, że jest to specyficzna, rzadka część montowana na osłonie bloku silnika i kolektorze w amerykańskich konstrukcjach Forda Mavericka z lat 2001-2004. Biegły dodał, że poluzowanie tej osłony zawsze skutkuje uciążliwym wibrującym rezonansem w przedziale od 1400 do 2300 obrotów na minutę silnika.',
+    labResult: 'Identyfikacja z katalogami części OEM oraz oficjalna ekspertyza serwisu autoryzowanego potwierdzają na 100%, że część nie posiada homologacji Lexusa. To rzadki komponent montowany seryjnie wokół kolektora w amerykańskich konstrukcjach Forda Mavericka (roczniki 2001-2004). Pęknięcie i poluzowanie tej konkretnej osłony zaworu wywołuje wysoce powtarzalny akustyczny rezonans wydechu występujący zawsze i wyłącznie w paśmie 1400 do 2300 obrotów na minutę (RPM).',
     suspects: [
-      { name: 'Kierowca Lexusa (Kamil)', motive: 'Spanikował i uciekał po nocach, by ukryć rzekome oszustwa podatkowe przed planowaną na rano skrupulatną kontrolą urzędu skarbowego na Jeżycach.' },
-      { name: 'Porywczy Radny Osiedlowy', motive: 'Zablokowano mu budżet obywatelski i dotację unijną na ławki z donicami na asfalcie. Nie posiada prawa jazdy, a po mieście manifestacyjnie porusza się wyłącznie sportowym rowerem.' },
-      { name: 'Właściciel Mavericka (Krzysztof)', motive: 'Urzędnik tuż przed śmiercią złośliwie, niesprawiedliwie i pismem urzędowym odrzucił wniosek o mieszkanie w systemie TBS złożony przez niego i jego narzeczoną, burząc ich marzenia.' },
-      { name: 'Bezwzględny Deweloper z Podolan', motive: 'Toczył wielomilionowy spór o nielegalnie postawiony blok. Zamiast stać w korkach, uwielbia na spotkania biznesowe i prywatne imprezy latać wynajmowanym helikopterem z wynajętym pilotem.' },
-      { name: 'Przestraszony Przechodzień', motive: 'Bezdomny, który spał w rowie naprzeciwko urzędu i widział całe zajście, znalazłszy się w bardzo złym miejscu w najbardziej niewłaściwym czasie.' }
+      { name: 'Kierowca Lexusa (Kamil)', motive: 'Cyniczny przedsiębiorca oszukujący na vacie, który wpadł w panikę po nocach próbując zniszczyć dowody księgowe przed poranną kontrolą Urzędu Skarbowego Jeżyce.' },
+      { name: 'Agresywny Radny Osiedlowy', motive: 'Zablokowano mu ogromną dotację na budowę kontrowersyjnych zwężeń jezdni i ławek. Formalnie nie posiada prawa jazdy, a w nocy jeździ profesjonalną kolarzówką szosową.' },
+      { name: 'Właściciel Mavericka (Krzysztof)', motive: 'Zdesperowany narzeczony, którego bezczelnie i niesprawiedliwie pozbawiono marzeń, gdy zmarły urzędnik własnoręcznym podpisem cofnął jego wieloletni wniosek o przydział mieszkania w nowoczesnym budynku TBS.' },
+      { name: 'Deweloper z Podolan', motive: 'Multimilioner uwikłany w patologiczne spory o nielegalnie budowane wieżowce w strefach chronionych. Na wszystkie spotkania i imprezy lata komercyjnie wynajmowanym helikopterem z wynajętym prywatnym pilotem.' },
+      { name: 'Przestraszony Przechodzień', motive: 'Osoba w kryzysie bezdomności, znaleziona pijaną śpiącą w krzakach vis-a-vis urzędu skarbowego. Skrajnie niefortunny zbieg okoliczności.' }
     ],
-    correctSuspectIndex: 2, // Właściciel Mavericka (Krzysztof)
+    correctSuspectIndex: 2, // Właściciel Mavericka
     evidenceList: [
-      'Minimalne zużycie paliwa w komputerze pokładowym hybrydowego Lexusa i opory toczenia w jego gładkich oponach wykluczają ostrą ucieczkę.',
-      'Odrzucony w złośliwy sposób wniosek o TBS dla narzeczonych powiązany fizycznie i mechanicznie ze znalezionym przy zwłokach pękniętym, rezonującym przewodem V6 od Mavericka.',
-      'Książka lotów helikoptera i odczyty z wieży kontroli lotów stawiające poza marginesem błędu podejrzanego dewelopera.',
-      'Niepodważalne zeznania roztrzęsionego rowerzysty zarejestrowane na kamerce GoPro umieszczonej na kasku kierownika osiedla.',
-      'Odrestaurowane, cyfrowe taśmy z nocnego monitoringu straży miejskiej nagrywające pobliski skwer.'
+      'Statystyki z kalkulatora spalania pokładowego hybrydowego Lexusa dyskwalifikujące jego gwałtowną, brawurową ewakuację spod gmachu.',
+      'Fizyczne powiązanie odrzuconych wniosków o TBS i motywu zemsty ze znalezionym przy zwłokach pękniętym, głośno rezonującym osprzętem z amerykańskiego V6.',
+      'Książka lotów i transpondery helikoptera wykluczające obecność bogatego dewelopera w ciasnych uliczkach Jeżyc.',
+      'Sygnał GPS roweru szosowego radnego umieszczający go poza promieniem logowania stacji bazowych GSM w rejonie morderstwa.',
+      'Cyfrowe taśmy z monitoringu miejskiego potwierdzające jedynie obecność śpiącego pieszego w pobliskim parku.'
     ],
     correctEvidenceIndex: 1,
-    solvedMessage: 'Zimno, bezlitośnie w punkt detektywie! Frustracja Krzysztofa sięgnęła zenitu po aroganckim, biurokratycznym odrzuceniu wymarzonego mieszkania TBS, a wściekłość przelał on na sadyzm wobec urzędnika. Choć w ciemnościach dwa samochody zmyliły trop, to potężny mechaniczny rezonans uciekającego z miejsca wibracjami amerykańskiego V6 powiązanego z odpadniętą w pośpiechu uszczelką, bezapelacyjnie go pogrążył. Zwycięża fizyka i logika motoryzacyjna.'
+    solvedMessage: 'Zimno, technicznie i bezlitośnie w punkt, oficerze. Skrajna frustracja Krzysztofa i chęć zbudowania nowej rodziny na stabilnym gruncie sięgnęła zenitu po aroganckim, urzędowym odrzuceniu wymarzonego mieszkania TBS, a całą życiową wściekłość przelał on brutalnie na szyderczego urzędnika. Choć w ciemnościach dwa nowoczesne pojazdy mogłyby zmylić niedoświadczonych funkcjonariuszy drogówki, to zjawiska akustyki inżynieryjnej bywają niepodważalne. Potężny rezonans fal dźwiękowych od 1400 do 2300 RPM emitowany z układu EGR amerykańskiej widlastej szóstki wydał sprawcę kategorycznie. Fizyka samochodowa wygrała z kłamstwami.'
   },
   {
     id: 'case_7', title: 'ARCHIWUM X: Złoty Bootloop', type: 'Sprawa Beznadziejna', difficulty: 'Niemożliwa', reward: 1500, minRankLevel: 4,
-    intro: 'Złota, ciężka i lekko zakurzona tektura oznaczona krwistoczerwoną pieczęcią Departamentu Spraw Ściśle Tajnych i Niewyjaśnionych (ARCHIWUM X). Od lat nierozwiązana, wstrząsająca sprawa wielkiej kradzieży tożsamości i gigantycznych przelewów wyprowadzonych z rządowego konta operacyjnego do rajów podatkowych. Podczas brawurowego nocnego nalotu na ukrytą dziuplę w centrum miasta śledczy CBŚP zabezpieczyli u potężnego pasera tylko jeden dowód rzeczowy, skrywający miliardowe logi bankowe i kontakty – zablokowany sprzętowo telefon ofiary.',
+    intro: 'STATUS: SPRAWA KLAUFULOWANA, GRYF: ŚCIŚLE TAJNE. Teczka wędrująca od lat między wydziałami do spraw cyberterroryzmu Archiwum X. Dotyczy ona zuchwałej operacji przejęcia tożsamości kluczowych urzędników i przelania gigantycznych kwot przez siatki słupów do rajów podatkowych. Podczas operacji o kryptonimie "Czarna Burza", oddziały taktyczne zabezpieczyły na podziemnej serwerowni potężnego pasera tylko jeden materialny dowód rzeczowy, który przetrwał wymazanie termiczne. Był to zablokowany, sprzętowo uszkodzony smartfon – jedyny klucz mogący zdemaskować tożsamość geniusza, który to wszystko wyreżyserował w cieniu.',
     clues: [
-      'Inspekcja techniczna i softwareowa w kwaterze głównej wykazała bez wątpliwości, że zabezpieczone urządzenie to dość leciwy model smartfona: Apple iPhone 7. Analiza oprogramowania w logach zewnętrznych pokazała, że urządzenie uparcie, przez lata działało na archaicznym, niszowym systemie operacyjnym w wersji iOS 15.8.8, odmawiając aktualizacji po wygaśnięciu wsparcia producenta.',
-      'Sprzęt uległ krytycznemu, pozornie niemożliwemu do obejścia uszkodzeniu pamięci startowej – wpadł w przerażający dla użytkowników stan tzw. "bootloopa" (czyli tkwił w nieskończonej pętli bezsensownych restartów, wyświetlając tylko gasnące i pulsujące logo czarno-białego jabłka).',
-      'Elitarne jednostki hakerów z działu cyberprzestępczości Komendy Głównej załamały ręce. Systemowe oprogramowanie Apple (iTunes na Windows / Finder na MacOS) wymusza w takich uceglonych modelach procedurę tzw. Recovery i czystego Restore, co nieuchronnie niszczy (wymazuje do zera) bezcenne dane wewnątrz i aktywuje zaporę. Jedynym ratunkiem by zachować piki był cud lub niebezpieczny, omijający zabezpieczenia flash oprogramowania z zachowaniem danych użytkownika "Retain User Data". Ktoś to po cichu wykonał, wyczyścił rachunki z gotówki i zatarł w telefonie kluczowe aplikacje, nie kasując zdjęć.'
+      'Inżynieria wsteczna urządzenia: Urządzenie leżące przed analitykami to stosunkowo stary, aluminiowy smartfon Apple iPhone 7. W pamięci NVRAM zakodowano informację, że przed zaszyfrowaniem telefon operował z uporem maniaka na przestarzałym, dziurawym i niewspieranym oficjalnie już przez producenta systemie operacyjnym w wersji iOS 15.8.8.',
+      'Krytyczna awaria sprzętowa: Logi diagnostyczne układu zasilania Tristar raportują, że z powodu zużycia komórek pamięci NAND smartfon wpadł w przerażający cykl nieskończonego restartowania – znany potocznie na forach jako "bootloop". Na ekranie wyświetla się jedynie białe logo Apple, które gaśnie po kilkunastu sekundach i proces rusza od nowa, nie dając absolutnie żadnego dostępu do systemu plików czy procesora.',
+      'Kapitulacja certyfikowanych inżynierów: Standardowe procedury Apple używane przez policję (program Finder na macOS) zmuszają takie uceglone urządzenia do przejścia w tryb serwisowy Recovery/DFU i wymuszają tzw. twardy Restore. Skutkuje to całkowitym i nieodwracalnym bit po bicie zniszczeniem wszystkich kluczowych danych użytkowych. Sprawa byłaby zamknięta i wrzucona do szafy, gdyby nie fakt, że ktoś ostatecznie po cichu ominął serwery uwierzytelniające z Cupertino, podbijając paczki instalacyjne, wykonując wybitnie niebezpieczną instrukcję wgrania softu z dyrektywą zachowania prywatnych danych tzw. "Retain User Data". Odzyskał tym samym klucze RSA, ukradł zdjęcia, wyczyścił rachunki z gotówki po czym zaszył urządzenie w ścianie.'
     ],
-    hint: 'Żaden profesjonalny, szanujący się szef grupy hackerskiej w garniturze za 20 tysięcy nie będzie marnował cennego czasu i umiejętności na wskrzeszanie leciwego, kapryśnego iPhone 7, używając skompilowanych po chińsku darmowych narzędzi. Zwykły, zestresowany złodziej również potrafi co najwyżej odsprzedać sprzęt na tzw. "części i zbitą szybkę". Gdzieś w Wielkopolsce (np. w Poznaniu) żyje prywatny hobbysta i entuzjasta, który z potężnego uporu samodzielnie diagnozował ten konkretnie model na tym systemie bez wymazywania z niego zdjęć (Retain Data), opanowując usterkę przy pomocy kombajnu oprogramowania zwanego 3uTools zainstalowanego na stacjonarnym domowym 'Blaszaku' (PC Windows).',
-    labItem: 'Klon binarny twardego dysku talerzowego (HDD) komputera stacjonarnego na systemie operacyjnym Microsoft Windows 11 przejętego przez śledczych na kwaterze jednego z cywilnych podejrzanych o kontakty z siatką przestępczą.',
+    hint: 'Zastosuj profilowanie psychologiczne. Profesjonalni, obrzydliwie bogaci hakerzy z Darknetu operują wyłącznie na sprzęcie za dziesiątki tysięcy dolarów omijanym światłowodami i kategorycznie brzydzą się mechanicznym diagnozowaniem i reanimacją sześcioletnich układów za pomocą podejrzanych, chińskich skryptów udostępnianych na darmowych licencjach. Ktoś inny, hobbysta, małego formatu wielki entuzjasta z poznańskiego osiedla, siedzący wieczorami nad "blaszakiem" z systemem Windows (PC), z żelaznym wręcz uporem analizował jak oszukać weryfikację SHSH używając pakietu narzędzi diagnostycznych 3uTools do prywatnego wskrzeszania zablokowanego jabłka.',
+    labItem: 'Klon binarny na poziomie sektorów ze skonfiskowanego, potężnego twardego dysku talerzowego (HDD 2TB) wydobytego ze stacjonarnego komputera podejrzanego "słupa" w bloku z wielkiej płyty, opartego o system operacyjny Microsoft Windows.',
     labCost: 300,
-    labResult: 'Cicha weryfikacja sum kontrolnych oprogramowania diagnostycznego przez agentów Interpolu w dolinie krzemowej i samej siedzibie Cupertino bezlitośnie wskazuje prawdę: krytyczne pakiety dekompresji (tzw. shsh blobs i pliki IPSW podpisane przez serwery) oraz logi wgrania systemu operacyjnego za pośrednictwem "Flash & JB" omijając procedurę awaryjną Apple, pochodzą fizycznie z pliku dziennika narzędzia 3uTools zapisywanego z uporem maniaka pod konkretną i unikatową cywilną ścieżką w systemie Windows: "C:/Users/Krzysztof/AppData/...".',
+    labResult: 'Cicha kooperacja agentów Europolu i architektów bezpieczeństwa oprogramowania w Dolinie Krzemowej pozwoliła na zdekodowanie usuniętych plików NTFS. Wykazała z bezlitosną matematyczną precyzją, że rozkazy powłoki wykonawczej, które przepchnęły podpisany plik IPSW poza radarem oficjalnych serwerów Apple w trybie odzyskiwania awaryjnego z zachowaniem danych operacyjnych, wygenerowane zostały przez logi chińskiego narzędzia 3uTools. Ścieżka katalogu zapisu dziennika brzmiała w systemie: "C:/Users/Krzysztof/AppData/Local/...". Ominięcie zabezpieczeń sprzętowych układu A10 Fusion nastąpiło bezpośrednio z tego środowiska systemowego.',
     suspects: [
-      { name: 'Krzysztof z Poznania', motive: 'Prywatny pasjonat, ukryty hobbysta-informatyk. Chwalił się na wąskich forach, że po godzinach samodzielnie wygrał wielką nierówną batalię z bootloopem we wrednym układzie NAND w modelu iPhone 7 na przestarzałym sofcie iOS 15.8.8, odzyskując zablokowane od dawna wrażliwe fotografie. Genialnie oszukał procedury odtwarzania Apple na starym Windowsie przy pomocy nieoficjalnego narzędzia 3uTools.' },
-      { name: 'Szef Szajki Hakerów i Przestępczości Zorganizowanej', motive: 'Niewiarygodnie zamożny i bezlitosny. Nienawidzi wolnych technologii. Zawodowo otacza się wyłącznie opłacanymi informatykami używającymi wyłącznie najnowszego, opancerzonego iPhone 15 Pro Max z potrójnym szyfrowaniem, z obrzydzeniem nie dotykając starego, uceglonego złomu wyciągniętego komuś z brudnej kieszeni spod ziemi.' },
-      { name: 'Lokalny Cinkciarz i Paser Elektroniki', motive: 'Złapany na gorącym uczynku. Skupuje za bezcen kradzione od lombardów i pijaczków zablokowane z iCloud telefony, ale z racji braku elementarnej wiedzy, nie potrafi ich nawet samoczynnie naładować i włączyć do trybu początkowego.' },
-      { name: 'Cyniczny Pracownik Autoryzowanego Serwisu', motive: 'Miał dostęp do drogich maszyn, jednak odmawiał jakiejkolwiek próby naprawy i diagnostyki klientom, wyniośle tłumacząc, że w iPhone 7 "płyta główna, kodek i pamięć NAND już dawno zepsuły się na twardo" i należy u nich kupić nowy sprzęt na raty, bezwzględnie zbywając desperatów potrzebujących danych.' },
-      { name: 'Zwykły Szary Użytkownik Kawiarni', motive: 'Brak mu jakichkolwiek finansów na zapłatę okupu hakerom, po prostu po raz dziesiąty zgubił zapisaną na karteczce odpowiedź na sekretne pytanie iCloud.' }
+      { name: 'Krzysztof z Poznania', motive: 'Cichy informatyk-pasjonat pracujący po godzinach dla czystej satysfakcji. Chwalił się kiedyś bliskim na zamkniętych czatach, że po długich zarwanych nocach wygrał heroiczną bitwę z bootloopem we wrednym, zablokowanym sprzętowo iPhonie 7 na archaicznym oprogramowaniu iOS 15.8.8 i przywrócił do życia usunięte pliki. Posiada kluczową praktykę z niszowym programem instalacyjnym 3uTools pracującym w architekturze Windowsa.' },
+      { name: 'Szef Szajki Hakerów z DarkWebu', motive: 'Niewiarygodnie zamożny organizator zbrodni wschodnich, dysponujący nielimitowanym budżetem. Nienawidzi kompromisów technicznych, otacza się potrójnie szyfrowanymi flagowcami takimi jak iPhone 15 Pro Max oraz bezpiecznym systemem Tails OS. Gardzi uceglonym, brudnym sprzętem wyciąganym z magazynów dowodowych.' },
+      { name: 'Lokalny Cinkciarz (Paser Elektroniki)', motive: 'Złapany podczas nocnego załadunku skrzyń. Skupuje telefony "na części" i omija blokady iCloud w kradzionych aparatach, jednak jego wiedza ogranicza się do klikania myszką, a zapytany na przesłuchaniu o środowiska programistyczne i systemy plików nie potrafił poprawnie włączyć ekranu diagnostycznego w trybie terminala.' },
+      { name: 'Cyniczny Pracownik Autoryzowanego Serwisu', motive: 'W pracy na co dzień posiada fizyczny dostęp do potężnych, fabrycznych maszyn odtwarzających Apple GSX. Wyniośle jednak odmawiał jakiejkolwiek próby ocalenia danych klientom na infolinii tłumacząc, że w sprzęcie sześcioletnim "kodeki audio, układ baseband i flash NAND ulegają degradacji chemicznej, dlatego trzeba niezwłocznie wziąć nowy telefon w leasing", kategorycznie ucierając ręce od napraw i ryzyka utraty gwarancji serwisowej.' },
+      { name: 'Zwykły Szary Użytkownik Kawiarni', motive: 'Zupełnie niezwiązany z technologią cywil. Tłumaczył łzawiąc na komendzie, że jego udział w kradzieży plików wynika jedynie z tego, że dziesięć razy błędnie wpisał hasło do swojego chmurowego notesu iCloud, doprowadzając do zablokowania usług, nie mając najmniejszego fizycznego wpływu na środowisko uruchomieniowe układów scalonych telefonu.' }
     ],
     correctSuspectIndex: 0, // Krzysztof z Poznania
     evidenceList: [
-      'Brak jakiejkolwiek specjalistycznej wiedzy technologicznej udowodniony na taśmie z podsłuchu przez ulicznego i ograniczonego pasera lombardowego.',
-      'Oficjalna, arogancka pismem urzędowym odmowa jakiejkolwiek ryzykownej autoryzowanej naprawy i wgrywania softu obniżającego wartość przez pracownika drogiego serwisu.',
-      'Potwierdzone trzykrotnym pomyśleniem zablokowane amatorskie konto AppleID w chmurze iCloud zwykłego spanikowanego użytkownika bez wpływu na środowisko uruchomieniowe NAND.',
-      'Odnalezienie najnowszego sprzętu marki premium oraz logów drogich narzędzi szyfrujących używanych przez paranoicznego szefa szajki hakerów.',
-      'Potężne i bezsprzeczne wygenerowane logi z narzędzia 3uTools ratujące z bootloopa oprogramowanie systemowe iOS z zachowaniem danych, osadzone w rzekomo czystym cywilnym katalogu komputera z etykietą dysku "C:/Users/Krzysztof" pracującym na systemie Microsoft Windows.'
+      'Stenogramy z podsłuchów udowadniające kategoryczny brak inżynieryjnego pojęcia o układach pamięci operacyjnej u osiedlowego pasera sprzętu z lombardu.',
+      'Oficjalna, zdeponowana w archiwum pisemna odmowa napraw płyt głównych obniżających marżę przez certyfikowany serwis gwarancyjny na sprzęt przeterminowany.',
+      'Potwierdzone logami serwerów bezpieczeństwa przypadkowe zawieszenie konta cywilnego AppleID, bez fizycznej możliwości ingerowania z zewnątrz w środowisko NAND.',
+      'Raporty jednostek antyterrorystycznych wskazujące na ekskluzywne i wyłącznie nowe terminale operacyjne, zarekwirowane w penthousie bogatego zarządcy grupy przestępczej z pominięciem jakiegokolwiek przestarzałego sprzętu.',
+      'Miażdżące i wygenerowane na twardo metadane programu naprawczego 3uTools, wpychające firmware iOS bez formata, bezspornie zagnieżdżone w lokalnym profilu użytkownika "C:/Users/Krzysztof" na skonfiskowanym blaszaku z Windowsem.'
     ],
     correctEvidenceIndex: 4,
-    solvedMessage: 'NIEPRAWDOPODOBNE! Wykazałaś się analitycznym zmysłem poza skalą! Rozwiązałaś zablokowaną od lat czerwoną sprawę z elitarnego Archiwum X, przed którą uginały się całe sztaby ekspertów w garniturach! Logi instalacyjne darmowego chińskiego 3uTools pozostawione bez odpowiedniego zamazania na prywatnym blaszaku PC u zwykłego, zdawałoby się, entuzjasty wprost z katalogu "C:/Users/Krzysztof", stanowiły ostateczny, bezsprzeczny i niemożliwy do sfałszowania dowód cichego wskrzeszenia przeklętego systemu i udanego włamania do iPhone 7 z wersją iOS 15.8.8. Chapeau bas, Pani Inspektor. Jesteś prawdziwą legendą tego wydziału.'
+    solvedMessage: 'ZJAWISKOWO! Wykazałaś się analitycznym zmysłem dedukcji daleko wykraczającym poza standardy śledcze KGP! Rozwiązałaś hermetycznie zamkniętą, czerwoną sprawę z najbardziej elitarnego szczebla Archiwum X, o którą rozbiły się całe sztaby cyberinżynierów w garniturach! Logi z instalacji darmowego oprogramowania flashującego, pozostawione na prywatnym dysku komputera w podkatalogu z precyzyjnie przypisaną nazwą systemową "C:/Users/Krzysztof", stanowiły najpoważniejszy, bezsprzeczny i absolutnie niemożliwy do ręcznego sfałszowania cyfrowy dowód winy. Sukces Krzysztofa w ocaleniu zdjęć i pokonaniu wrednego bootloopa, którym tak się szczycił przed bliskimi, okazał się jednocześnie perfekcyjnym cyfrowym wyrokiem obciążającym jego alibi ponad wszelką, uzasadnioną wątpliwość. Od dzisiaj uchodzisz za absolutną legendę wydziału dowodów niemożliwych. Gratulacje Pani Inspektor.'
   }
 ];
-
 
 export default function CrimeMysteries() {
   const { width, height } = useWindowSize();
@@ -251,43 +250,74 @@ export default function CrimeMysteries() {
   const [purchasedHints, setPurchasedHints] = useState([]);
   const [purchasedLabs, setPurchasedLabs] = useState([]);
   
+  // Lista spraw (bazowe + customowe z DB)
+  const [customCases, setCustomCases] = useState([]);
+  const allCases = [...DEFAULT_CASES, ...customCases];
+
+  // Admin State
+  const [isAdminMode, setIsAdminMode] = useState(false);
+  const [adminForm, setAdminForm] = useState({
+    title: '', type: 'Włamanie', difficulty: 'Średnia', reward: 300, minRankLevel: 0,
+    intro: '', hint: '', labItem: '', labCost: 300, labResult: '', solvedMessage: '',
+    clues: '', evidenceList: '', correctSuspectIndex: 0, correctEvidenceIndex: 0,
+    s0Name: '', s0Motive: '',
+    s1Name: '', s1Motive: '',
+    s2Name: '', s2Motive: '',
+    s3Name: '', s3Motive: '',
+    s4Name: '', s4Motive: ''
+  });
+  
   // Active Case UI
   const [selectedCase, setSelectedCase] = useState(null);
   const [arrestTarget, setArrestTarget] = useState(null); 
   const [selectedEvidence, setSelectedEvidence] = useState(''); 
-  
   const [caseStatus, setCaseStatus] = useState('open'); 
   const [showConfetti, setShowConfetti] = useState(false);
 
-  // --- BAZA DANYCH ---
+  // --- BAZA DANYCH USERA I SPRAW CUSTOMOWYCH ---
   useEffect(() => {
-    if (!currentUser) return;
-    const fetchUser = async () => {
-      const uRef = doc(db, 'casino_users', currentUser);
-      const snap = await getDoc(uRef);
-      if (snap.exists()) {
-        const d = snap.data();
-        setBalance(d.balance || 0);
-        setSolvedCases(d.solvedCases || []);
-        setFailedCases(d.failedCases || []);
-        setPurchasedHints(d.purchasedHints || []);
-        setPurchasedLabs(d.purchasedLabs || []);
-      }
-    };
-    fetchUser();
+    // Pobieranie spraw customowych z Firestore
+    const unsubCases = onSnapshot(collection(db, 'crime_cases'), (snap) => {
+      const arr = [];
+      snap.forEach(doc => arr.push({ id: doc.id, ...doc.data() }));
+      setCustomCases(arr);
+    });
+
+    if (currentUser && currentUser !== 'admin') {
+      const fetchUser = async () => {
+        const uRef = doc(db, 'casino_users', currentUser);
+        const snap = await getDoc(uRef);
+        if (snap.exists()) {
+          const d = snap.data();
+          setBalance(d.balance || 0);
+          setSolvedCases(d.solvedCases || []);
+          setFailedCases(d.failedCases || []);
+          setPurchasedHints(d.purchasedHints || []);
+          setPurchasedLabs(d.purchasedLabs || []);
+        }
+      };
+      fetchUser();
+    }
+    return () => unsubCases();
   }, [currentUser]);
 
   const handleAuth = async (isRegister) => {
-    if (usernameInput.length < 3 || passwordInput.length < 3) return setAuthError('Minimum 3 znaki!');
+    if (usernameInput === 'admin' && passwordInput === 'admin') {
+      setIsAdminMode(true);
+      setCurrentUser('admin');
+      return;
+    }
+
+    if (usernameInput.length < 3 || passwordInput.length < 3) return setAuthError('Wymagane minimum 3 znaki operacyjne!');
     const uRef = doc(db, 'casino_users', usernameInput);
     const snap = await getDoc(uRef);
 
     if (isRegister) {
-      if (snap.exists()) return setAuthError('Nazwa zajęta!');
+      if (snap.exists()) return setAuthError('Taka tożsamość już figuruje w rejestrze bazy wydziału!');
       await setDoc(uRef, { password: passwordInput, balance: 100, solvedCases: [], failedCases: [], purchasedHints: [], purchasedLabs: [] });
       setCurrentUser(usernameInput); setBalance(100); setSolvedCases([]); setFailedCases([]); setPurchasedHints([]); setPurchasedLabs([]); setAuthError('');
     } else {
-      if (!snap.exists() || snap.data().password !== passwordInput) return setAuthError('Błędne dane!');
+      if (!snap.exists() || snap.data().password !== passwordInput) return setAuthError('Błędne poświadczenia bezpieczeństwa!');
       const d = snap.data();
       setCurrentUser(usernameInput); 
       setBalance(d.balance || 0); 
@@ -301,7 +331,7 @@ export default function CrimeMysteries() {
 
   // --- LOGIKA NAKAZU ARESZTOWANIA (1 SZANSA) ---
   const confirmArrest = async () => {
-    if (!arrestTarget || selectedEvidence === '') return alert("Wybierz dowód z listy, by złożyć prawidłowy, uzasadniony wniosek!");
+    if (!arrestTarget || selectedEvidence === '') return alert("Uchybienie formalne: Musisz wybrać powiązany dowód z listy operacyjnej, by złożyć uzasadniony wniosek do prokuratora!");
     
     const uRef = doc(db, 'casino_users', currentUser);
     
@@ -338,7 +368,7 @@ export default function CrimeMysteries() {
   };
 
   const buyHint = async () => {
-    if (balance < 50) return alert("Brakuje środków na opłacenie cichego informatora (-50 zł)!");
+    if (balance < 50) return alert("Brakuje środków na budżecie operacyjnym na nieoficjalne opłacenie cichego informatora z czarnego rynku (-50 zł)!");
     const newBalance = balance - 50;
     const newHints = [...purchasedHints, selectedCase.id];
     
@@ -349,8 +379,8 @@ export default function CrimeMysteries() {
   };
 
   const buyLab = async () => {
-    if (balance < 300) return alert("Droga operacja. Koszt priorytetowego laboratorium to aż 300 zł. Nie masz budżetu operacyjnego!");
-    const newBalance = balance - 300;
+    if (balance < selectedCase.labCost) return alert(`Nadzwyczaj kosztowna i priorytetowa operacja poza biurokracją. Koszt niezależnego laboratorium wynosi aż ${selectedCase.labCost} zł. Twoje aktualne fundusze są niewystarczające!`);
+    const newBalance = balance - selectedCase.labCost;
     const newLabs = [...purchasedLabs, selectedCase.id];
     
     const uRef = doc(db, 'casino_users', currentUser);
@@ -363,7 +393,152 @@ export default function CrimeMysteries() {
     setSelectedCase(null); setArrestTarget(null); setSelectedEvidence(''); setCaseStatus('open'); setShowConfetti(false);
   };
 
-  // --- WIDOK LOGOWANIA ---
+  // --- LOGIKA ADMINA ---
+  const handleAdminSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const suspects = [
+        { name: adminForm.s0Name, motive: adminForm.s0Motive },
+        { name: adminForm.s1Name, motive: adminForm.s1Motive },
+        { name: adminForm.s2Name, motive: adminForm.s2Motive },
+        { name: adminForm.s3Name, motive: adminForm.s3Motive },
+        { name: adminForm.s4Name, motive: adminForm.s4Motive }
+      ];
+      
+      const newCase = {
+        title: adminForm.title,
+        type: adminForm.type,
+        difficulty: adminForm.difficulty,
+        reward: Number(adminForm.reward),
+        minRankLevel: Number(adminForm.minRankLevel),
+        intro: adminForm.intro,
+        hint: adminForm.hint,
+        labItem: adminForm.labItem,
+        labCost: Number(adminForm.labCost),
+        labResult: adminForm.labResult,
+        solvedMessage: adminForm.solvedMessage,
+        clues: adminForm.clues.split('\n').filter(l => l.trim() !== ''),
+        evidenceList: adminForm.evidenceList.split('\n').filter(l => l.trim() !== ''),
+        suspects: suspects,
+        correctSuspectIndex: Number(adminForm.correctSuspectIndex),
+        correctEvidenceIndex: Number(adminForm.correctEvidenceIndex)
+      };
+
+      await addDoc(collection(db, 'crime_cases'), newCase);
+      alert('Nowa sprawa pomyślnie zdeponowana w archiwum bazy danych Firebase!');
+      
+      // Reset podstawowych pól formularza
+      setAdminForm({...adminForm, title: '', intro: '', clues: '', evidenceList: '', solvedMessage: '', labResult: ''});
+    } catch(err) {
+      alert('Wystąpił krytyczny błąd wdrożeniowy przy próbie autoryzacji do Firestore: ' + err.message);
+    }
+  };
+
+  // --- WIDOK ADMINA ---
+  if (isAdminMode) {
+    return (
+      <div className="min-h-screen bg-slate-900 text-slate-200 p-8 font-mono overflow-y-auto">
+        <div className="max-w-4xl mx-auto bg-slate-800 p-8 rounded border border-emerald-500 shadow-2xl">
+          <div className="flex justify-between items-center mb-8 border-b border-emerald-500 pb-4">
+            <h1 className="text-3xl font-black text-emerald-400">Panel Tworzenia Akt Operacyjnych</h1>
+            <button onClick={() => { setIsAdminMode(false); setCurrentUser(null); }} className="bg-red-700 hover:bg-red-600 text-white px-4 py-2 font-bold uppercase text-xs">Zamknij Terminal i Wróć</button>
+          </div>
+          
+          <form onSubmit={handleAdminSubmit} className="space-y-6 text-sm">
+            <div className="grid grid-cols-2 gap-6">
+              <div>
+                <label className="block text-emerald-500 font-bold mb-1">Tytuł Sprawy (Akta):</label>
+                <input required type="text" value={adminForm.title} onChange={e=>setAdminForm({...adminForm, title:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-emerald-500 font-bold mb-1">Typ Sprawy (Gatunek):</label>
+                <input required type="text" value={adminForm.type} onChange={e=>setAdminForm({...adminForm, type:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-emerald-500 font-bold mb-1">Trudność (np. Średnia, Trudna, Niemożliwa):</label>
+                <input required type="text" value={adminForm.difficulty} onChange={e=>setAdminForm({...adminForm, difficulty:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-emerald-500 font-bold mb-1">Nagroda do Funduszu (zł):</label>
+                <input required type="number" value={adminForm.reward} onChange={e=>setAdminForm({...adminForm, reward:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-emerald-500 font-bold mb-1">Wymagana Ranga (0-Krawężnik, 4-Inspektor):</label>
+                <input required type="number" min="0" max="4" value={adminForm.minRankLevel} onChange={e=>setAdminForm({...adminForm, minRankLevel:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-emerald-500 font-bold mb-1">Wstęp / Notatka Służbowa (długa i profesjonalna):</label>
+              <textarea required value={adminForm.intro} onChange={e=>setAdminForm({...adminForm, intro:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white h-24" />
+            </div>
+
+            <div>
+              <label className="block text-emerald-500 font-bold mb-1">Ślady na Miejscu Zbrodni (każdy punkt w nowej linii (Enter)):</label>
+              <textarea required value={adminForm.clues} onChange={e=>setAdminForm({...adminForm, clues:e.target.value})} placeholder="Ślad 1...&#10;Ślad 2..." className="w-full bg-slate-900 border border-slate-600 p-2 text-white h-24" />
+            </div>
+
+            <div>
+              <label className="block text-emerald-500 font-bold mb-1">Wskazówka od informatora (długa, fabularna):</label>
+              <textarea required value={adminForm.hint} onChange={e=>setAdminForm({...adminForm, hint:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white h-16" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-6 bg-slate-900 p-4 border border-slate-700">
+              <div>
+                <label className="block text-blue-400 font-bold mb-1">Zabezpieczony Przedmiot do Labu:</label>
+                <input required type="text" value={adminForm.labItem} onChange={e=>setAdminForm({...adminForm, labItem:e.target.value})} className="w-full bg-slate-800 border border-slate-600 p-2 text-white" />
+              </div>
+              <div>
+                <label className="block text-blue-400 font-bold mb-1">Koszt Labu (zł):</label>
+                <input required type="number" value={adminForm.labCost} onChange={e=>setAdminForm({...adminForm, labCost:e.target.value})} className="w-full bg-slate-800 border border-slate-600 p-2 text-white" />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-blue-400 font-bold mb-1">Wynik Ekspertyzy (oficjalnie i naukowo):</label>
+                <textarea required value={adminForm.labResult} onChange={e=>setAdminForm({...adminForm, labResult:e.target.value})} className="w-full bg-slate-800 border border-slate-600 p-2 text-white h-20" />
+              </div>
+            </div>
+
+            <div className="bg-slate-900 p-4 border border-slate-700 space-y-4">
+              <h3 className="text-amber-500 font-bold uppercase border-b border-slate-700 pb-2">Lista 5 Podejrzanych</h3>
+              {[0,1,2,3,4].map(idx => (
+                <div key={idx} className="flex gap-4">
+                  <input required type="text" placeholder={`Imię podejrzanego ${idx}`} value={adminForm[`s${idx}Name`]} onChange={e=>setAdminForm({...adminForm, [`s${idx}Name`]:e.target.value})} className="w-1/3 bg-slate-800 border border-slate-600 p-2 text-white" />
+                  <input required type="text" placeholder={`Motyw i rzetelne alibi ${idx}`} value={adminForm[`s${idx}Motive`]} onChange={e=>setAdminForm({...adminForm, [`s${idx}Motive`]:e.target.value})} className="flex-1 bg-slate-800 border border-slate-600 p-2 text-white" />
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <label className="block text-emerald-500 font-bold mb-1">Dowody Rzeczowe na Sali Sądowej (dokładnie 5, każdy w nowej linii (Enter)):</label>
+              <textarea required value={adminForm.evidenceList} onChange={e=>setAdminForm({...adminForm, evidenceList:e.target.value})} placeholder="Dowód 0...&#10;Dowód 1...&#10;Dowód 2...&#10;Dowód 3...&#10;Dowód 4..." className="w-full bg-slate-900 border border-slate-600 p-2 text-white h-32" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-6 p-4 bg-red-900/30 border border-red-900">
+              <div>
+                <label className="block text-red-400 font-bold mb-1">Indeks Poprawnego Podejrzanego (0 do 4):</label>
+                <input required type="number" min="0" max="4" value={adminForm.correctSuspectIndex} onChange={e=>setAdminForm({...adminForm, correctSuspectIndex:e.target.value})} className="w-full bg-slate-900 border border-red-700 p-2 text-white font-bold" />
+              </div>
+              <div>
+                <label className="block text-red-400 font-bold mb-1">Indeks Rozstrzygającego Dowodu (0 do 4):</label>
+                <input required type="number" min="0" max="4" value={adminForm.correctEvidenceIndex} onChange={e=>setAdminForm({...adminForm, correctEvidenceIndex:e.target.value})} className="w-full bg-slate-900 border border-red-700 p-2 text-white font-bold" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-emerald-500 font-bold mb-1">Przemowa Podsumowująca Sędziego (wiadomość po rozwiązaniu sprawy):</label>
+              <textarea required value={adminForm.solvedMessage} onChange={e=>setAdminForm({...adminForm, solvedMessage:e.target.value})} className="w-full bg-slate-900 border border-slate-600 p-2 text-white h-24" />
+            </div>
+
+            <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-black py-4 uppercase tracking-widest text-lg shadow-lg">
+              [Zatwierdź i Wyślij Akta na Serwer (Zapis Firebase)]
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // --- WIDOK LOGOWANIA (Gracza) ---
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-gray-900 to-black flex flex-col items-center justify-center p-4">
@@ -371,13 +546,13 @@ export default function CrimeMysteries() {
         <Snowfall color="#475569" snowflakeCount={30} style={{ opacity: 0.5 }} />
         <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-slate-600 text-center shadow-2xl z-10">
           <h2 className="text-3xl font-black text-slate-200 mb-2 uppercase tracking-widest" style={{ fontFamily: 'Georgia, serif' }}>Wydział Śledczy</h2>
-          <p className="text-slate-400 text-xs mb-6 uppercase tracking-widest">Zaloguj się do akt operacyjnych</p>
-          <input type="text" value={usernameInput} onChange={e => setUsernameInput(e.target.value)} className="w-full bg-slate-800/50 border border-slate-600 text-white rounded-xl p-3 mb-4 text-center font-mono" placeholder="Identyfikator (Nick z Kasyna)" />
-          <input type="password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="w-full bg-slate-800/50 border border-slate-600 text-white rounded-xl p-3 mb-6 text-center font-mono" placeholder="Hasło dostępowe" />
-          {authError && <p className="text-red-400 text-sm mb-4 font-bold">{authError}</p>}
+          <p className="text-slate-400 text-xs mb-6 uppercase tracking-widest leading-relaxed">System zintegrowany. Podaj identyfikator operacyjny oraz tajne hasło dostępowe.</p>
+          <input type="text" value={usernameInput} onChange={e => setUsernameInput(e.target.value)} className="w-full bg-slate-800/50 border border-slate-600 text-white rounded-xl p-3 mb-4 text-center font-mono" placeholder="Identyfikator (Nick)" />
+          <input type="password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="w-full bg-slate-800/50 border border-slate-600 text-white rounded-xl p-3 mb-6 text-center font-mono" placeholder="Hasło autoryzacyjne" />
+          {authError && <p className="text-red-400 text-sm mb-4 font-bold p-2 bg-red-900/40 rounded border border-red-800">{authError}</p>}
           <div className="flex gap-4">
-            <button onClick={() => handleAuth(false)} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-xl transition-colors">Zaloguj</button>
-            <button onClick={() => handleAuth(true)} className="flex-1 bg-red-800 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-colors">Nowy Profil</button>
+            <button onClick={() => handleAuth(false)} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-xl transition-colors text-xs uppercase tracking-widest">Logowanie</button>
+            <button onClick={() => handleAuth(true)} className="flex-1 bg-red-800 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-colors text-xs uppercase tracking-widest">Utwórz Profil</button>
           </div>
         </div>
       </div>
@@ -393,18 +568,17 @@ export default function CrimeMysteries() {
       <div className="min-h-screen bg-slate-950 flex flex-col items-center relative overflow-x-hidden font-sans p-4 md:p-8">
         <Snowfall color="#475569" snowflakeCount={20} style={{ opacity: 0.5, zIndex: 0 }} />
         
-        {/* Pasek nawigacji detektywa */}
         <div className="w-full max-w-6xl bg-slate-900 border border-slate-700 p-4 rounded-2xl shadow-2xl z-10 flex justify-between items-center mb-8">
           <Link to="/" className="text-slate-400 hover:text-white transition-colors font-bold uppercase tracking-widest text-xs flex items-center gap-2">
             <span className="text-xl">←</span> Główna Centrala
           </Link>
           <div className="flex items-center gap-4 md:gap-8">
             <div className="hidden md:flex flex-col items-end">
-              <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Ranga Operacyjna ({solvedCases.length} Rozw.)</span>
+              <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Aktualna Ranga Operacyjna ({solvedCases.length} Zamkniętych Akt)</span>
               <span className="text-sm font-black text-amber-500 uppercase tracking-wider">{policeRankName}</span>
             </div>
             <div className="flex flex-col items-end">
-              <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Budżet Śledczy</span>
+              <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Fundusze Operacyjne Śledztwa</span>
               <div className="bg-slate-800 px-4 py-1 rounded-full flex items-center gap-2 border border-slate-700 shadow-inner">
                 <span>💼</span><span className={`text-lg font-black ${balance < 0 ? 'text-red-500' : 'text-emerald-500'}`}>{balance} zł</span>
               </div>
@@ -413,19 +587,19 @@ export default function CrimeMysteries() {
         </div>
 
         <div className="w-full max-w-6xl z-10 mb-10 text-center">
-          <h1 className="text-4xl md:text-6xl font-black text-white uppercase tracking-tighter mb-3 drop-shadow-xl" style={{ fontFamily: 'Georgia, serif' }}>Wydział <span className="text-red-600">Śledczy</span></h1>
-          <p className="text-slate-400 font-mono text-sm md:text-base">Wybierz odpowiednie akta. Zapłać za laboratorium. Udowodnij winę twardymi poszlakami jednym, bezbłędnym strzałem.</p>
+          <h1 className="text-4xl md:text-6xl font-black text-white uppercase tracking-tighter mb-4 drop-shadow-xl" style={{ fontFamily: 'Georgia, serif' }}>Wydział <span className="text-red-600">Śledczy</span></h1>
+          <p className="text-slate-400 font-mono text-xs md:text-sm tracking-wide">Analizuj i profiluj akta podwyższonego ryzyka. Używaj dostępnego budżetu do weryfikacji w laboratorium kryminalistycznym. Skompletuj twarde dowody i udowodnij winę jednym, bezbłędnym nakazem do prokuratora. Błędy formalne nie podlegają w tym wydziale negocjacjom.</p>
         </div>
 
         <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 z-10">
-          {CASES.map(c => {
+          {allCases.map((c, loopIdx) => {
             const isSolved = solvedCases.includes(c.id);
             const isFailed = failedCases.includes(c.id);
             const isLocked = currentRankLevel < c.minRankLevel && !isSolved && !isFailed;
             const isXFiles = c.id === 'case_7';
             
             return (
-              <div key={c.id} className={`relative p-5 rounded-xl border-2 transition-all duration-300 flex flex-col justify-between ${
+              <div key={c.id || loopIdx} className={`relative p-5 rounded-xl border-2 transition-all duration-300 flex flex-col justify-between ${
                 isLocked ? 'bg-slate-900/80 border-slate-800 opacity-60 grayscale' :
                 isFailed ? 'bg-red-950/30 border-red-900/60 opacity-60' :
                 isSolved ? 'bg-slate-900/50 border-emerald-900/50 opacity-80' : 
@@ -436,7 +610,7 @@ export default function CrimeMysteries() {
                 {isLocked && <div className="absolute inset-0 flex items-center justify-center z-20 bg-slate-950/60 rounded-xl backdrop-blur-[2px]">
                    <div className="text-center">
                      <div className="text-4xl mb-2">🔒</div>
-                     <div className="text-slate-400 font-bold uppercase text-xs">Ograniczenie Dostępowe:<br/>Wymagana Ranga:<br/><span className="text-red-400">{getRankName(c.minRankLevel)}</span></div>
+                     <div className="text-slate-400 font-bold uppercase text-xs">Ograniczenie Systemowe:<br/>Klucz Wymaganej Rangi:<br/><span className="text-red-400 font-black">{getRankName(c.minRankLevel)}</span></div>
                    </div>
                 </div>}
 
@@ -446,13 +620,13 @@ export default function CrimeMysteries() {
                 <div>
                   <div className="flex justify-between items-start mb-4 relative z-10">
                     <div className={`${isXFiles ? 'bg-red-600 text-white' : 'bg-red-950/80 text-red-400'} border ${isXFiles ? 'border-red-400' : 'border-red-800/50'} text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded shadow-sm`}>
-                      Akta: {c.id.replace('case_', '#00')}
+                      Akta Ref: {c.id.replace('case_', '#00')}
                     </div>
                     <div className="text-emerald-400 font-bold text-sm bg-emerald-950/50 px-3 py-1 rounded-full border border-emerald-800/50 shadow-inner">Premia: +{c.reward} zł</div>
                   </div>
                   
                   <h3 className={`text-xl font-black mb-2 leading-tight ${isSolved ? 'text-slate-500' : isFailed ? 'text-red-900' : isXFiles ? 'text-red-500' : 'text-slate-200'}`} style={{ fontFamily: 'Georgia, serif', minHeight: '60px' }}>{c.title}</h3>
-                  <p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mb-6">{c.type} • Trudność: <span className={c.difficulty === 'Niemożliwa' ? 'text-purple-500' : c.difficulty === 'Ekspert' ? 'text-red-400' : c.difficulty === 'Trudna' || c.difficulty === 'Wysoka' ? 'text-amber-400' : 'text-emerald-400'}>{c.difficulty}</span></p>
+                  <p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mb-6">{c.type} • Stopień Zagrożenia: <span className={c.difficulty === 'Niemożliwa' ? 'text-purple-500' : c.difficulty === 'Ekspert' ? 'text-red-400' : c.difficulty === 'Trudna' || c.difficulty === 'Wysoka' ? 'text-amber-400' : 'text-emerald-400'}>{c.difficulty}</span></p>
                 </div>
                 
                 <button 
@@ -466,7 +640,7 @@ export default function CrimeMysteries() {
                     'bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700 text-white shadow-lg border border-slate-500'
                   }`}
                 >
-                  {isLocked ? 'Zablokowane' : isFailed ? 'Zimna Sprawa' : isSolved ? 'Przejrzyj Raport' : 'Otwórz Akta, Detektywie'}
+                  {isLocked ? 'Brak Autoryzacji Zabezpieczeń' : isFailed ? 'Zimna Sprawa (Archiwum Niesprawiedliwych)' : isSolved ? 'Przejrzyj Raport Sądowy' : 'Otwórz Dokumentację Akt'}
                 </button>
               </div>
             );
@@ -488,7 +662,7 @@ export default function CrimeMysteries() {
       
       {/* Tło policyjna taśma */}
       <div className="fixed top-20 -left-10 w-[120%] h-8 bg-yellow-400/20 rotate-3 z-0 pointer-events-none flex items-center justify-around overflow-hidden border-y border-yellow-500/30">
-        {[...Array(10)].map((_,i) => <span key={i} className="text-black font-black uppercase text-xs tracking-[0.5em] opacity-30">CRIME SCENE DO NOT CROSS</span>)}
+        {[...Array(10)].map((_,i) => <span key={i} className="text-black font-black uppercase text-xs tracking-[0.5em] opacity-30">CRIME SCENE DO NOT CROSS POLICE LINE</span>)}
       </div>
 
       <div className="w-full max-w-4xl bg-[#eef0f2] rounded-sm shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-6 md:p-12 relative mt-4 z-10 border-l-8 border-slate-800">
@@ -496,67 +670,67 @@ export default function CrimeMysteries() {
         <div className="absolute inset-0 bg-dossier opacity-40 pointer-events-none"></div>
 
         <div className="flex justify-between items-center mb-8 relative z-10 border-b-2 border-slate-300 pb-4">
-           <button onClick={closeCase} className="text-slate-500 hover:text-black font-bold uppercase tracking-widest text-[10px] border border-slate-400 px-3 py-1 rounded transition-colors bg-white/50 shadow-sm">Odłóż teczkę do szafki</button>
+           <button onClick={closeCase} className="text-slate-500 hover:text-black font-bold uppercase tracking-widest text-[10px] border border-slate-400 px-3 py-1 rounded transition-colors bg-white/50 shadow-sm">Zwróć Teczkę do Głównej Szafki Wydziału</button>
            <div className="text-slate-500 font-mono text-[10px] uppercase font-bold text-right">Departament Spraw<br/>Trudnych i Niewyjaśnionych</div>
         </div>
 
         <div className="text-center mb-10 relative z-10">
-          <div className="inline-block border-y-[3px] border-black py-3 mb-4 px-8">
+          <div className="inline-block border-y-[3px] border-black py-3 mb-4 px-8 bg-white/40">
             <h2 className="text-3xl md:text-5xl font-black text-black uppercase tracking-tighter" style={{ fontFamily: 'Georgia, serif' }}>{selectedCase.title}</h2>
           </div>
-          <div className="text-slate-600 font-mono text-xs uppercase tracking-widest font-bold">Oficjalna Sygnatura Akt Operacyjnych: {selectedCase.id.toUpperCase()} • STATUS: POUFNE</div>
+          <div className="text-slate-700 font-mono text-xs uppercase tracking-widest font-bold">Oficjalna Sygnatura Akt Operacyjnych: {selectedCase.id.toUpperCase()} • STATUS: W ŚCISŁYM POUFNYM OBIEGU</div>
         </div>
 
-        <div className="space-y-10 font-mono text-sm text-slate-800 leading-relaxed relative z-10">
+        <div className="space-y-12 font-mono text-sm text-slate-800 leading-relaxed relative z-10">
           
           <section>
-            <h4 className="font-black uppercase border-b-2 border-slate-800 mb-3 text-white bg-slate-800 inline-block px-3 py-1 text-xs tracking-widest shadow-sm">Notatka Służbowa Oficera Śledczego (Wstęp z miejsca zdarzenia)</h4>
-            <p className="text-justify font-medium bg-white/70 p-6 border-l-4 border-slate-500 leading-loose shadow-sm">{selectedCase.intro}</p>
+            <h4 className="font-black uppercase border-b-2 border-slate-800 mb-3 text-white bg-slate-800 inline-block px-3 py-1 text-xs tracking-widest shadow-sm">1. Wstępna Notatka Służbowa Oficera Śledczego Z Miejsca Zdarzenia</h4>
+            <p className="text-justify font-medium bg-white/80 p-6 border-l-4 border-slate-600 leading-loose shadow-sm text-[13px]">{selectedCase.intro}</p>
           </section>
           
           <section>
-            <h4 className="font-black uppercase border-b-2 border-slate-800 mb-3 text-white bg-slate-800 inline-block px-3 py-1 text-xs tracking-widest shadow-sm">Zabezpieczone Zeznania i Zarejestrowane Poszlaki</h4>
+            <h4 className="font-black uppercase border-b-2 border-slate-800 mb-3 text-white bg-slate-800 inline-block px-3 py-1 text-xs tracking-widest shadow-sm">2. Zabezpieczone Dowody, Zeznania i Zarejestrowane Poszlaki Kryminalistyczne</h4>
             <ul className="space-y-4">
               {selectedCase.clues.map((clue, idx) => (
-                <li key={idx} className="flex gap-4 bg-white/70 p-4 border border-slate-300 shadow-sm">
-                  <span className="text-red-700 font-black">[{idx+1}]</span> <span className="leading-relaxed">{clue}</span>
+                <li key={idx} className="flex gap-4 bg-white/80 p-4 border border-slate-400 shadow-sm text-[13px]">
+                  <span className="text-red-700 font-black shrink-0">[DOWÓD - {idx+1}]</span> <span className="leading-loose font-medium">{clue}</span>
                 </li>
               ))}
             </ul>
           </section>
 
           {/* INFORMATOR */}
-          <section className="bg-amber-50/50 p-4 border border-amber-300 border-dashed rounded shadow-sm">
-            <h4 className="font-black uppercase mb-3 text-amber-800 text-xs tracking-widest">Wskazówka od informatora z Czarnego Rynku</h4>
+          <section className="bg-amber-50/70 p-5 border border-amber-300 border-dashed rounded shadow-sm">
+            <h4 className="font-black uppercase mb-3 text-amber-900 text-xs tracking-widest">3. Raport Niejawny z Zasadzki Na Czarnym Rynku (Informator Z Zewnętrznych Struktur)</h4>
             {hasHint || isCurrentlySolved || isCurrentlyFailed ? (
-               <div className="bg-amber-100 border-l-4 border-amber-500 p-4 text-amber-900 font-bold italic leading-relaxed">
-                 "Posłuchaju uważnie detektywie, nie za darmo ryzykuję głową... {selectedCase.hint}"
+               <div className="bg-amber-100 border-l-4 border-amber-500 p-5 text-amber-900 font-bold italic leading-relaxed text-[13px] shadow-inner">
+                 "Posłuchaj uważnie mnie, detektywie, ja ryzykuję głową na ulicy za przekazanie ci tych strzępków faktów... <span className="font-black underline decoration-amber-400">{selectedCase.hint}</span>"
                </div>
             ) : (
-               <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white/60 p-4 border border-amber-300 shadow-sm">
-                 <span className="text-slate-600 text-xs text-center sm:text-left leading-relaxed">Utknąłeś w martwym punkcie z logicznym dedukowaniem? Zapłać cichemu informatorowi na ulicy za pomocną aluzję i zwrócenie uwagi na ważne fakty. Bezpardonowo pobierzemy kwotę z Twojego budżetu operacyjnego.</span>
-                 <button onClick={buyHint} className="whitespace-nowrap bg-amber-600 hover:bg-amber-500 text-white font-black uppercase text-[10px] tracking-widest px-4 py-3 rounded shadow-md transition-colors">
-                   Kup Wskazówkę (-50 zł)
+               <div className="flex flex-col sm:flex-row justify-between items-center gap-5 bg-white/80 p-5 border border-amber-300 shadow-sm">
+                 <span className="text-slate-700 text-[11px] font-bold text-center sm:text-left leading-relaxed">Utknąłeś w martwym punkcie z logicznym dedukowaniem faktów? Zapłać cichemu informatorowi na brudnej ulicy za wysoce pomocną aluzję i zwrócenie uwagi na najważniejsze fakty pominięte w protokole. Bezpardonowo pobierzemy stałą kwotę z Twojego budżetu operacyjnego.</span>
+                 <button onClick={buyHint} className="whitespace-nowrap bg-amber-600 hover:bg-amber-500 text-white font-black uppercase text-[10px] tracking-widest px-5 py-3 rounded shadow-md transition-colors">
+                   Kup Niejawną Wskazówkę (-50 zł)
                  </button>
                </div>
             )}
           </section>
 
           {/* LABORATORIUM KRYMINALISTYCZNE */}
-          <section className="bg-blue-50/50 p-4 border border-blue-300 border-dashed rounded shadow-sm">
-            <h4 className="font-black uppercase mb-3 text-blue-800 text-xs tracking-widest">Wydział Techniki / Specjalistyczne Laboratorium Kryminalistyczne</h4>
-            <div className="bg-white/70 p-4 border border-slate-300 shadow-sm mb-4 leading-relaxed">
-              <span className="font-bold text-black uppercase underline decoration-2 decoration-blue-500">Zabezpieczony fizyczny materiał (Oczekuje na badania chemiczne w magazynie):</span> {selectedCase.labItem}
+          <section className="bg-blue-50/70 p-5 border border-blue-300 border-dashed rounded shadow-sm">
+            <h4 className="font-black uppercase mb-3 text-blue-900 text-xs tracking-widest">4. Wydział Techniki / Centralne Laboratorium Kryminalistyczne Komendy Głównej Policji</h4>
+            <div className="bg-white/90 p-5 border border-slate-400 shadow-sm mb-4 leading-relaxed text-[13px]">
+              <span className="font-black text-black uppercase underline decoration-2 decoration-blue-500">Zabezpieczony w sterylnym worku zamek materiał dowodowy (Oczekuje na procesy chemiczne w magazynie wydziału):</span> <br/><br/>{selectedCase.labItem}
             </div>
             {hasLab || isCurrentlySolved || isCurrentlyFailed ? (
-               <div className="bg-blue-100 border-l-4 border-blue-600 p-4 text-blue-900 font-bold font-mono text-xs leading-relaxed shadow-inner">
-                 <span className="text-red-700">[OFICJALNY DOKUMENT EKSPERTYZY]:</span><br/><br/>{selectedCase.labResult}
+               <div className="bg-blue-100 border-l-4 border-blue-600 p-5 text-blue-900 font-bold font-mono text-[12px] leading-loose shadow-inner">
+                 <span className="text-red-700 bg-red-100 px-1">[OFICJALNY DOKUMENT Z PIECZĘCIĄ BIEGŁEGO EKSPERTA MEDYCYNY I INŻYNIERII KRYMINALNEJ]:</span><br/><br/>{selectedCase.labResult}
                </div>
             ) : (
-               <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white/60 p-4 border border-blue-300 shadow-sm">
-                 <span className="text-slate-600 text-xs text-center sm:text-left leading-relaxed">Pominięcie biurokracji i bardzo droga ekspertyza naukowa wymagająca sprowadzania odczynników zagranicznych. Cennik to aż 300 zł ucinane z funduszy. Wynik (pieczęć biegłego) z profilowaniem otrzymasz natychmiastowo na ekran.</span>
-                 <button onClick={buyLab} className="whitespace-nowrap bg-blue-700 hover:bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest px-4 py-3 rounded shadow-md transition-colors">
-                   Zleć Badania Naukowe (-300 zł)
+               <div className="flex flex-col sm:flex-row justify-between items-center gap-5 bg-white/80 p-5 border border-blue-300 shadow-sm">
+                 <span className="text-slate-700 text-[11px] font-bold text-center sm:text-left leading-relaxed">Nadzwyczaj droga, pomijająca biurokrację i skomplikowana ekspertyza naukowa wymagająca sprowadzania chemicznych odczynników profilujących z zagranicy. Cennik to aż <span className="text-blue-700">{selectedCase.labCost} zł</span> potrącane twardo z funduszy wydziału. Wynik na piśmie z ostatecznym profilowaniem dowodowym otrzymasz natychmiastowo na swój ekran roboczy.</span>
+                 <button onClick={buyLab} className="whitespace-nowrap bg-blue-700 hover:bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest px-5 py-3 rounded shadow-md transition-colors">
+                   Zleć Drogi Proces Badania Naukowego (-{selectedCase.labCost} zł)
                  </button>
                </div>
             )}
@@ -564,22 +738,22 @@ export default function CrimeMysteries() {
 
           {/* PODEJRZANI & NAKAZ ARESZTOWANIA */}
           <section>
-            <h4 className="font-black uppercase border-b-2 border-slate-800 mb-4 text-white bg-slate-800 inline-block px-3 py-1 text-xs tracking-widest shadow-sm">Osoby znajdujące się w Kręgu Zainteresowania Prokuratora (Podejrzani)</h4>
-            <div className="grid grid-cols-1 gap-5">
+            <h4 className="font-black uppercase border-b-2 border-slate-800 mb-4 text-white bg-slate-800 inline-block px-3 py-1 text-xs tracking-widest shadow-sm">5. Osoby Fizyczne Znajdujące się w Bezpośrednim Kręgu Podejrzeń Operacyjnych Prokuratora</h4>
+            <div className="grid grid-cols-1 gap-6">
               {selectedCase.suspects.map((suspect, idx) => (
-                <div key={idx} className="border border-slate-400 p-5 bg-white shadow-sm flex flex-col md:flex-row items-start md:items-center gap-5 transition-colors hover:bg-slate-50">
-                  <div className="w-14 h-14 bg-slate-200 border border-slate-400 flex items-center justify-center text-2xl shadow-inner grayscale shrink-0">👤</div>
+                <div key={idx} className="border border-slate-400 p-5 bg-white/90 shadow-sm flex flex-col md:flex-row items-start md:items-center gap-6 transition-colors hover:bg-slate-100">
+                  <div className="w-16 h-16 bg-slate-200 border-2 border-slate-400 flex items-center justify-center text-3xl shadow-inner grayscale shrink-0">👤</div>
                   <div className="flex-1">
-                    <div className="font-black text-black uppercase border-b border-slate-300 pb-2 mb-2 tracking-wide text-sm">{suspect.name}</div>
-                    <div className="text-xs text-slate-700 leading-relaxed"><span className="font-black text-red-700 uppercase bg-red-100 px-1">Główny Motyw Operacyjny Oraz Alibi:</span><br/> {suspect.motive}</div>
+                    <div className="font-black text-black uppercase border-b border-slate-300 pb-2 mb-2 tracking-widest text-[15px]">{suspect.name}</div>
+                    <div className="text-[12px] text-slate-800 leading-relaxed font-medium"><span className="font-black text-red-700 uppercase bg-red-100 px-1 shadow-sm">Główny Ustalony Motyw Operacyjny Oraz Rzekome Alibi Obywatela:</span><br/> {suspect.motive}</div>
                   </div>
                   
                   {!isCurrentlySolved && !isCurrentlyFailed && caseStatus !== 'solved' && (
                     <button 
                       onClick={() => setArrestTarget({ ...suspect, index: idx })}
-                      className="mt-4 md:mt-0 w-full md:w-40 bg-slate-800 hover:bg-red-700 text-white font-bold uppercase text-[10px] tracking-widest px-4 py-3 shadow-md transition-colors shrink-0 border border-slate-600"
+                      className="mt-4 md:mt-0 w-full md:w-48 bg-slate-800 hover:bg-red-700 text-white font-bold uppercase text-[10px] tracking-widest px-4 py-4 shadow-md transition-colors shrink-0 border border-slate-600"
                     >
-                      Aresztuj Osobę
+                      Konfrontacja i Aresztowanie Obiektu
                     </button>
                   )}
                 </div>
@@ -590,60 +764,60 @@ export default function CrimeMysteries() {
 
         {/* MODAL NAKAZU ARESZTOWANIA (Wybór dowodu) */}
         {arrestTarget && (
-          <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-md">
              <div className="bg-slate-200 border-4 border-slate-800 p-8 max-w-lg w-full rounded shadow-2xl relative">
-                <div className="absolute top-0 left-0 w-full h-3 bg-red-700"></div>
-                <h3 className="font-black text-3xl uppercase text-center mb-4 mt-2" style={{ fontFamily: 'Georgia, serif' }}>Wniosek o nakaz aresztowania prokuratora</h3>
-                <p className="text-center font-mono text-sm mb-6 border-b-2 border-slate-400 pb-6 leading-relaxed">
-                  Z pełną świadomością konstytucyjną ryzykujesz wnioskowanie izolacyjne dla osoby:<br/><strong className="text-red-700 text-2xl mt-2 block underline">{arrestTarget.name}</strong>
+                <div className="absolute top-0 left-0 w-full h-3 bg-red-700 shadow-md"></div>
+                <h3 className="font-black text-3xl uppercase text-center mb-4 mt-2" style={{ fontFamily: 'Georgia, serif' }}>Oficjalny Sądowy Wniosek o Wydanie Prawnego Nakazu Aresztowania</h3>
+                <p className="text-center font-mono text-[13px] mb-6 border-b-2 border-slate-400 pb-6 leading-relaxed font-bold">
+                  Z pełną świadomością swoich przywilejów konstytucyjnych i materialnej odpowiedzialności zawodowej, uroczyście ryzykujesz wnioskowanie izolacyjne i środek zapobiegawczy przed sądem dla osoby fizycznej:<br/><strong className="text-red-700 text-2xl mt-3 block underline decoration-4 decoration-red-400">{arrestTarget.name}</strong>
                 </p>
                 
                 <div className="mb-8">
-                  <label className="block text-xs font-black uppercase mb-3 text-slate-800">Wybierz jeden kluczowy dowód procesowy w 100% potwierdzający winę oskarżonego i wylkuczający wszystkie pozostałe hipotezy alibi:</label>
+                  <label className="block text-[11px] font-black uppercase mb-3 text-slate-800 leading-relaxed">Dopasuj i wybierz jeden kluczowy dowód procesowy w 100% potwierdzający materialną winę wymienionego oskarżonego i w sposób inżynieryjny wylkuczający bezsprzecznie wszystkie inne, postawione wcześniej hipotezy alibi na miejscu zbrodni:</label>
                   <select 
                     value={selectedEvidence} 
                     onChange={(e) => setSelectedEvidence(e.target.value)} 
-                    className="w-full p-4 border border-slate-500 bg-white font-mono text-[11px] uppercase shadow-inner cursor-pointer"
+                    className="w-full p-4 border border-slate-500 bg-white font-mono text-[11px] uppercase shadow-inner cursor-pointer font-bold text-slate-800"
                   >
-                    <option value="" disabled>--- Kliknij aby rozwinąć listę dowodów rzeczowych ---</option>
+                    <option value="" disabled>--- Kliknij myszką w ten obszar, aby rozwinąć udokumentowaną i zapieczętowaną listę zabezpieczonych dotąd dowodów rzeczowych w bazie wydziału śledczego ---</option>
                     {selectedCase.evidenceList.map((ev, i) => (
                       <option key={i} value={i}>{ev}</option>
                     ))}
                   </select>
                 </div>
 
-                <div className="bg-red-100 border border-red-400 p-4 mb-8 text-xs text-red-900 font-bold text-justify leading-relaxed shadow-sm">
-                  ⚠️ PAMIĘTAJ O ZASADACH ŚLEDZTWA, DETEKTYWIE: Wskazanie przed sędzią niewinnej osoby LUB dopasowanie chociażby źle sformułowanego dowodu z listy skutkuje błyskawicznym ODRZUCENIEM twojego wniosku w sądzie. 
-                  Zostaniesz srogo ukarany z budżetu wydziału grzywną <span className="font-black text-red-700 text-sm">-200 zł</span>, a przerażony morderca skutecznie ucieknie za granicę. Sprawa trafi permanentnie do szuflady bez dna z pieczątką (Zimna Sprawa - Nierozwiązana)! MASZ TYLKO 1 JEDNĄ STRZAŁĘ!
+                <div className="bg-red-100 border-2 border-red-400 p-5 mb-8 text-[11px] text-red-900 font-bold text-justify leading-relaxed shadow-sm">
+                  ⚠️ KRYTYCZNE OSTRZEŻENIE PROCEDURALNE I POUCZENIE DLA DETEKTYWA: Skazanie błędnej i niewinnej w świetle polskiego prawa osoby fizycznej LUB podciągnięcie i powiązanie z wnioskiem chociażby źle sformułowanego i logicznie niepasującego dowodu poszlakowego z listy rejestrowanej w systemie biurokratycznym, skutkuje natychmiastowym i nieodwołalnym ODRZUCENIEM twojego sformułowanego wniosku bezpośrednio podczas tajnego orzekania na sali sądowej w trybie zaocznym przez przewodniczącego prokuratora. 
+                  <br/><br/>Zostaniesz wtedy z miejsca srogo i bezapelacyjnie ukarany potężną redukcją i grzywną z oficjalnego budżetu wydziału finansowego na kwotę <span className="font-black text-red-700 text-sm">-200 zł</span> za kolosalne naruszenie i zniszczenie karier urzędniczych, a przerażony, morderczo instynktowny sprawca skutecznie zniszczy dowody i ucieknie bez śladu wektorami ucieczkowymi za granicę kraju pod fałszywym pretekstem biznesowym. Cała zebrana spawa trafi pośpiesznie z permanentnym statusem tajności do ciemnej, biurokratycznej szuflady na samym dnie archiwum policyjnego z ostateczną, nieusuwalną czerwoną pieczątką jako mroczna (Zimna Sprawa, bez szans na apelację po latach)! BĄDŹ NADZWYCZAJ OSTROŻNY, ZŁOŻENIE WNIOSKU OZNACZA ŻE MASZ TYLKO I WYŁĄCZNIE 1 (SŁOWNIE: JEDNĄ) MOŻLIWĄ STRZAŁĘ DO CELU W SYSTEMIE SĄDOWYM!
                 </div>
 
                 <div className="flex gap-4">
-                  <button onClick={() => {setArrestTarget(null); setSelectedEvidence('');}} className="flex-1 bg-slate-500 hover:bg-slate-600 text-white font-bold py-4 uppercase text-[10px] tracking-widest shadow-md transition-colors">Wycofaj się i myśl dalej</button>
-                  <button onClick={confirmArrest} className="flex-[2] bg-red-700 hover:bg-red-800 text-white font-black py-4 uppercase text-xs tracking-widest shadow-xl transition-transform hover:scale-[1.02] border-2 border-red-900">Złóż Podpisany Wniosek Sądowy</button>
+                  <button onClick={() => {setArrestTarget(null); setSelectedEvidence('');}} className="flex-1 bg-slate-500 hover:bg-slate-600 text-white font-bold py-4 uppercase text-[10px] tracking-widest shadow-md transition-colors border border-slate-600">Odmów Podpisu, Wycofaj się po cichu do biurka i analizuj akta od nowa w bezpiecznym świetle dowodów</button>
+                  <button onClick={confirmArrest} className="flex-1 bg-red-700 hover:bg-red-800 text-white font-black py-4 uppercase text-[11px] tracking-widest shadow-2xl transition-transform hover:scale-[1.02] border-2 border-red-900">Zaryzykuj Karierą, Złóż Podpisany i Niezaprzeczalnie Prawidłowy Wniosek Sądowy Do Instancji Wyższej Bez Możliwości Odwołania</button>
                 </div>
              </div>
           </div>
         )}
 
         {/* WYNIK ŚLEDZTWA */}
-        <div className="mt-12 pt-8 relative z-10">
+        <div className="mt-14 pt-8 relative z-10">
           {isCurrentlySolved || caseStatus === 'solved' ? (
-            <div className="bg-emerald-50 border-4 border-emerald-500 p-8 rounded-lg text-center relative overflow-hidden shadow-[0_10px_30px_rgba(16,185,129,0.3)]">
-              <div className="absolute -right-6 -top-10 text-emerald-500/20 font-black text-[12rem] pointer-events-none">✓</div>
-              <h3 className="text-emerald-800 font-black text-3xl uppercase tracking-widest mb-4 relative z-10" style={{ fontFamily: 'Georgia, serif' }}>SPRAWA OFICJALNIE ZAMKNIĘTA W SĄDZIE</h3>
-              <p className="text-emerald-900 font-mono text-[13px] leading-loose relative z-10 bg-white/70 p-6 rounded border border-emerald-300 text-justify">{selectedCase.solvedMessage}</p>
-              <div className="mt-6 inline-block bg-emerald-600 text-white px-8 py-3 rounded-full font-black text-sm tracking-widest shadow-xl relative z-10 border border-emerald-400">
-                Wypłacono na fundusz państwowy potężną premię operacyjną: +{selectedCase.reward} zł
+            <div className="bg-emerald-50 border-4 border-emerald-500 p-8 rounded-lg text-center relative overflow-hidden shadow-[0_10px_40px_rgba(16,185,129,0.3)]">
+              <div className="absolute -right-6 -top-10 text-emerald-500/10 font-black text-[14rem] pointer-events-none">✓</div>
+              <h3 className="text-emerald-800 font-black text-3xl md:text-4xl uppercase tracking-widest mb-5 relative z-10 drop-shadow-sm" style={{ fontFamily: 'Georgia, serif' }}>SPRAWA OFICJALNIE I PRAWOMOCNIE ZAMKNIĘTA W SĄDZIE</h3>
+              <p className="text-emerald-950 font-mono text-[14px] leading-loose relative z-10 bg-white/80 p-6 rounded border border-emerald-300 text-justify font-medium shadow-inner">{selectedCase.solvedMessage}</p>
+              <div className="mt-8 inline-block bg-emerald-600 text-white px-10 py-4 rounded-full font-black text-sm tracking-widest shadow-xl relative z-10 border-2 border-emerald-400">
+                Oficjalnie Wypłacono Na Twój Indywidualny Fundusz Państwowy Potężną, Wywalczoną Nagrodę Premię Operacyjną W Wysokości: +{selectedCase.reward} zł
               </div>
             </div>
           ) : caseStatus === 'error' || isCurrentlyFailed ? (
-             <div className="bg-red-50 border-4 border-red-700 p-8 rounded-lg text-center shadow-[0_10px_30px_rgba(220,38,38,0.3)] relative overflow-hidden">
-                <div className="absolute -left-6 -top-10 text-red-700/10 font-black text-[12rem] pointer-events-none">X</div>
-                <h3 className="text-red-900 font-black text-3xl uppercase tracking-widest mb-4 relative z-10 drop-shadow-sm" style={{ fontFamily: 'Georgia, serif' }}>ZIMNA SPRAWA (ZASZUFLADOWANA W ARCHIWUM)</h3>
-                <p className="text-red-950 font-mono text-[13px] font-bold relative z-10 bg-white/60 p-4 border border-red-200">Sąd na posiedzeniu odrzucił dziurawy akt oskarżenia przedłożony przez Twój wydział. Przez brak rzetelnych dowodów na piśmie lub absurdalne, amatorskie aresztowanie niewinnej z punktu widzenia prawa osoby, straciliście cenny czas. Ostrzeżony realny sprawca błyskawicznie wyprzedał majątek, zatarł logi bankowe i na stałe uciekł z kraju z fałszywym paszportem nie zostawiając żadnych śladów ucieczki.</p>
+             <div className="bg-red-50 border-4 border-red-700 p-8 rounded-lg text-center shadow-[0_10px_40px_rgba(220,38,38,0.4)] relative overflow-hidden">
+                <div className="absolute -left-6 -top-10 text-red-700/10 font-black text-[14rem] pointer-events-none">X</div>
+                <h3 className="text-red-900 font-black text-3xl md:text-4xl uppercase tracking-widest mb-5 relative z-10 drop-shadow-sm" style={{ fontFamily: 'Georgia, serif' }}>ABSOLUTNIE ZIMNA SPRAWA (ZASZUFLADOWANA NA STAŁE W ARCHIWUM)</h3>
+                <p className="text-red-950 font-mono text-[14px] leading-loose font-bold relative z-10 bg-white/80 p-6 border border-red-300 text-justify shadow-inner">Niezależny aparat sędziowski na niejawnym posiedzeniu dyscyplinarnym twardo, z absolutną pogardą i natychmiastowym rygorem ostatecznie odrzucił tak karygodnie sformułowany, naiwny, niepełny i przeraźliwie dziurawy pod kątem logicznym oraz fizycznym przedstawiony pisemnie akt poważnego oskarżenia morderstwa przedłożony przez naiwny profil działania Twojego amatorskiego w oczach sądu wydziału dochodzeniowego. Przez całkowity i rażący, zaniedbany brak rzetelnych, mocno i fizycznie ugruntowanych, niepodważalnych materiałów dowodowych spisanych oficjalnie na twardym i wiążącym piśmie lub za całkowicie błędne, wręcz karygodne i absurdalne do opisu w protokołach amatorskie zaaresztowanie przedwcześnie niewinnej na ulicy w świetle rzetelnego polskiego rygorystycznego prawa i biurokracji osoby (co naraziło organ sprawiedliwości na głośny, medialny proces z urzędu i kolosalne miliardowe odszkodowania odszkodowawcze pozwane w Strasburgu), straciliście w urzędzie bezpowrotnie morderczo cenny z upływem czasu czas oraz krytyczny w kryminalistyce moment cichego, zatajonego zaskoczenia dla podejrzanego sprawcy. Ostrzeżony głośną w brukowcach publiczną i spaloną, uchybioną, przegraną błędną próbą policyjnego aresztowania u bram urzędu w mroku nocy sprytny sprawca zbrodni na ofierze na oczach całej giełdy zdążył dosłownie z dnia na dzień i w mgnieniu cyfrowego transferu zaszyfrowanym łączem VPN błyskawicznie po ciemku, ze złością w oku wyprzedać całkowicie anonimowo za grube ułamki procentowe swój lokalnie zgromadzony na brudno brudny majątek z lombardów, przelać gotówkę, wymrozić cyfrowe konta bankowe za granicą, zataił z pomocą rosyjskich prawników rejestrowane transakcje na giełdach i nieusuwalnie zatarł serwerowe, twarde bankowe oraz logistyczne logi bilingowe z masztów GSM by na koniec operacji ostatecznie na lata cicho i całkowicie skutecznie uciec, wylatując cichcem pierwszym helikopterem lotem pasażerskim z kraju z pomocą skradzionego ukraińskiego certyfikowanego, fałszywego granicznego paszportu biometrycznego. Nikt już w Polsce, z psem policyjnym z komendy przy włącznie z wydziałami w Warszawie, nie odnajdzie po nim na osiedlu chociażby spalonego w popielniczce śladu ucieczki. Twoja naiwna sprawa trafia bez powrotu na dno szafy na resztę twojej bolesnej kariery u inspektora w stopniu.</p>
                 {caseStatus === 'error' && (
-                  <div className="mt-6 inline-block bg-red-800 text-white px-8 py-3 rounded font-black text-sm tracking-widest relative z-10 shadow-xl animate-bounce border border-red-900">
-                    SĄDOWA KARA PIENIĘŻNA POTRĄCONA Z TWOJEGO WYDZIAŁU: -200 zł
+                  <div className="mt-8 inline-block bg-red-800 text-white px-10 py-4 rounded font-black text-sm tracking-widest relative z-10 shadow-xl animate-bounce border-2 border-red-900">
+                    SĄDOWA, RYGORYSTYCZNA KARA PIENIĘŻNA POTRĄCONA Z TWOJEGO WYDZIAŁU: -200 zł
                   </div>
                 )}
              </div>
@@ -651,8 +825,8 @@ export default function CrimeMysteries() {
         </div>
         
         {/* Naklejka "ŚCIŚLE TAJNE" */}
-        <div className="absolute top-12 right-6 text-red-700/10 font-black uppercase text-6xl rotate-12 pointer-events-none border-[8px] border-red-700/10 px-4 py-2" style={{ fontFamily: 'Georgia, serif' }}>
-          ŚCIŚLE TAJNE
+        <div className="absolute top-12 right-6 text-red-700/10 font-black uppercase text-6xl md:text-7xl rotate-12 pointer-events-none border-[10px] border-red-700/10 px-6 py-2" style={{ fontFamily: 'Georgia, serif' }}>
+          ŚCIŚLE POUFNE
         </div>
       </div>
     </div>
