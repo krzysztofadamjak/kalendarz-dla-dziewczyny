@@ -5,6 +5,10 @@ import { useWindowSize } from 'react-use';
 import ScratchCard from 'react-scratchcard-v2';
 import Snowfall from 'react-snowfall';
 
+// Importy bazy danych
+import { db } from './firebase';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+
 // --- BAZA ZDRAPEK ---
 const SCRATCH_CARDS = [
   { 
@@ -150,11 +154,11 @@ export default function LottoScratch() {
   const { width, height } = useWindowSize();
   
   // LOGOWANIE I STANY UŻYTKOWNIKA
-  const [authMode, setAuthMode] = useState('loading'); // 'loading'|'setup'|'select'|'login'|'app'
+  const [authMode, setAuthMode] = useState('select_profile'); // 'select_profile'|'loading'|'setup_password'|'login'|'app'
   const [currentUser, setCurrentUser] = useState(null); // 'Stary' | 'Stara'
-  const [setupStary, setSetupStary] = useState('');
-  const [setupStara, setSetupStara] = useState('');
-  const [loginPass, setLoginPass] = useState('');
+  const [displayName, setDisplayName] = useState(''); // 'Młody mężczyzna' | 'Staruszka'
+  
+  const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
 
   const [balance, setBalance] = useState(0);
@@ -164,49 +168,78 @@ export default function LottoScratch() {
   const [isScratched, setIsScratched] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
 
-  // --- INIT AUTORYZACJI ---
-  useEffect(() => {
-    const pStary = localStorage.getItem('casino_pass_stary');
-    const pStara = localStorage.getItem('casino_pass_stara');
-    if (!pStary || !pStara) {
-      setAuthMode('setup');
-    } else {
-      setAuthMode('select');
+  // --- LOGIKA BAZY DANYCH DLA PROFILI ---
+  const checkProfile = async (profileId, name) => {
+    setAuthMode('loading');
+    setCurrentUser(profileId);
+    setDisplayName(name);
+    try {
+      const docRef = doc(db, 'casino_users', profileId);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists() && docSnap.data().password) {
+        setAuthMode('login');
+      } else {
+        setAuthMode('setup_password');
+      }
+    } catch (e) {
+      console.error(e);
+      setLoginError("Błąd połączenia z bazą danych.");
+      setAuthMode('select_profile');
     }
-  }, []);
+  };
 
-  const handleSetup = () => {
-    if (setupStary.length < 3 || setupStara.length < 3) {
-      setLoginError('Hasła muszą mieć min. 3 znaki!');
+  const handleSetupPassword = async () => {
+    if (passwordInput.length < 3) {
+      setLoginError('Hasło musi mieć minimum 3 znaki!');
       return;
     }
-    localStorage.setItem('casino_pass_stary', setupStary);
-    localStorage.setItem('casino_pass_stara', setupStara);
-    // Dajemy powitalny bonus po 100 zł na osobę
-    localStorage.setItem('casino_balance_Stary', '100');
-    localStorage.setItem('casino_balance_Stara', '100');
-    setAuthMode('select');
-    setLoginError('');
-  };
-
-  const handleLogin = () => {
-    const savedPass = localStorage.getItem(`casino_pass_${currentUser.toLowerCase()}`);
-    if (loginPass === savedPass) {
-      const bal = localStorage.getItem(`casino_balance_${currentUser}`);
-      setBalance(parseInt(bal || '0', 10));
-      setAuthMode('app');
+    setAuthMode('loading');
+    try {
+      await setDoc(doc(db, 'casino_users', currentUser), {
+        password: passwordInput,
+        balance: 100 // Prezent na start!
+      });
+      setBalance(100);
       setLoginError('');
-    } else {
-      setLoginError('Nieprawidłowe hasło!');
-      setLoginPass('');
+      setAuthMode('app');
+    } catch (e) {
+      console.error(e);
+      setLoginError("Nie udało się zapisać hasła.");
+      setAuthMode('setup_password');
     }
   };
 
-  // --- LOGIKA GRY ---
-  const updateBalance = (amount) => {
+  const handleLogin = async () => {
+    setAuthMode('loading');
+    try {
+      const docSnap = await getDoc(doc(db, 'casino_users', currentUser));
+      if (docSnap.exists() && docSnap.data().password === passwordInput) {
+        setBalance(docSnap.data().balance || 0);
+        setLoginError('');
+        setAuthMode('app');
+      } else {
+        setLoginError('Nieprawidłowe hasło!');
+        setPasswordInput('');
+        setAuthMode('login');
+      }
+    } catch (e) {
+      console.error(e);
+      setLoginError("Błąd weryfikacji hasła.");
+      setAuthMode('login');
+    }
+  };
+
+  // --- LOGIKA GRY I ZAPISU SALDA DO BAZY ---
+  const updateBalance = async (amount) => {
     const newBal = balance + amount;
-    setBalance(newBal);
-    localStorage.setItem(`casino_balance_${currentUser}`, newBal.toString());
+    setBalance(newBal); // Natychmiastowa aktualizacja w UI
+    try {
+      await updateDoc(doc(db, 'casino_users', currentUser), {
+        balance: newBal
+      });
+    } catch (e) {
+      console.error("Błąd zapisu salda:", e);
+    }
   };
 
   const buyCard = (card) => {
@@ -253,45 +286,50 @@ export default function LottoScratch() {
   };
 
   // --- RENDERY AUTORYZACJI ---
-  if (authMode === 'loading') return null;
-
-  if (authMode === 'setup') {
+  if (authMode === 'loading') {
     return (
-      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex items-center justify-center p-4">
+        <div className="text-amber-400 font-bold text-xl animate-pulse">Łączenie z bazą Mikołaja...</div>
+      </div>
+    );
+  }
+
+  if (authMode === 'select_profile') {
+    return (
+      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex flex-col items-center justify-center p-4 relative">
+        <Link to="/" className="absolute top-6 left-6 text-2xl text-amber-500 hover:scale-110 transition-transform">← Wróć</Link>
         <Snowfall color="#fde047" snowflakeCount={40} style={{ opacity: 0.3 }} />
-        <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-[0_0_40px_rgba(251,191,36,0.2)]">
-          <h2 className="text-3xl font-black text-amber-400 mb-2 font-serif italic">Witajcie w Kasynie!</h2>
-          <p className="text-amber-100/70 text-sm mb-6">Ustawcie swoje tajne hasła dostępu do osobistych portfeli.</p>
-          
-          <div className="text-left text-amber-200 text-xs font-bold uppercase tracking-widest mb-1 ml-2">Hasło dla Starego</div>
-          <input type="password" value={setupStary} onChange={(e) => setSetupStary(e.target.value)} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-4 text-center focus:border-amber-400" placeholder="••••••••" />
-          
-          <div className="text-left text-amber-200 text-xs font-bold uppercase tracking-widest mb-1 ml-2">Hasło dla Starej</div>
-          <input type="password" value={setupStara} onChange={(e) => setSetupStara(e.target.value)} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-6 text-center focus:border-amber-400" placeholder="••••••••" />
-          
-          {loginError && <p className="text-red-400 text-sm mb-4 font-bold">{loginError}</p>}
-          <button onClick={handleSetup} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-xl uppercase tracking-widest transition-colors">Utwórz konta</button>
+        <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-2xl">
+          <h2 className="text-3xl font-black text-amber-400 mb-6 font-serif italic">Kto gra?</h2>
+          <div className="flex gap-4">
+            <button onClick={() => checkProfile('Stary', 'Młody mężczyzna')} className="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white p-4 rounded-2xl flex flex-col items-center gap-2 transition-all">
+              <span className="text-4xl">🧔‍♂️</span>
+              <span className="font-bold tracking-widest uppercase text-[10px] text-amber-200">Młody mężczyzna</span>
+            </button>
+            <button onClick={() => checkProfile('Stara', 'Staruszka')} className="flex-1 bg-red-900/50 hover:bg-red-800/50 border border-red-700/50 text-white p-4 rounded-2xl flex flex-col items-center gap-2 transition-all">
+              <span className="text-4xl">👩</span>
+              <span className="font-bold tracking-widest uppercase text-[10px] text-amber-200">Staruszka</span>
+            </button>
+          </div>
+          {loginError && <p className="text-red-400 text-sm mt-4 font-bold">{loginError}</p>}
         </div>
       </div>
     );
   }
 
-  if (authMode === 'select') {
+  if (authMode === 'setup_password') {
     return (
       <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex flex-col items-center justify-center p-4">
         <Snowfall color="#fde047" snowflakeCount={40} style={{ opacity: 0.3 }} />
-        <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-2xl">
-          <h2 className="text-3xl font-black text-amber-400 mb-6 font-serif italic">Kto gra?</h2>
-          <div className="flex gap-4">
-            <button onClick={() => { setCurrentUser('Stary'); setAuthMode('login'); }} className="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white p-6 rounded-2xl flex flex-col items-center gap-2 transition-all">
-              <span className="text-4xl">🧔‍♂️</span>
-              <span className="font-bold tracking-widest">STARY</span>
-            </button>
-            <button onClick={() => { setCurrentUser('Stara'); setAuthMode('login'); }} className="flex-1 bg-red-900/50 hover:bg-red-800/50 border border-red-700/50 text-white p-6 rounded-2xl flex flex-col items-center gap-2 transition-all">
-              <span className="text-4xl">👩</span>
-              <span className="font-bold tracking-widest">STARA</span>
-            </button>
-          </div>
+        <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-[0_0_40px_rgba(251,191,36,0.2)]">
+          <button onClick={() => { setAuthMode('select_profile'); setLoginError(''); setPasswordInput(''); }} className="text-amber-400/50 text-xs uppercase font-bold tracking-widest mb-4 hover:text-amber-300">← Zmień osobę</button>
+          <h2 className="text-2xl font-black text-amber-400 mb-2 font-serif italic">Witaj, {displayName}!</h2>
+          <p className="text-amber-100/70 text-sm mb-6">To Twoje pierwsze wejście. Utwórz tajne hasło dostępu do swojego portfela.</p>
+          
+          <input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSetupPassword()} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-6 text-center focus:border-amber-400 text-xl tracking-widest" placeholder="••••••••" />
+          
+          {loginError && <p className="text-red-400 text-sm mb-4 font-bold">{loginError}</p>}
+          <button onClick={handleSetupPassword} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-xl uppercase tracking-widest transition-colors shadow-lg">Zapisz i Graj</button>
         </div>
       </div>
     );
@@ -302,14 +340,14 @@ export default function LottoScratch() {
       <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex flex-col items-center justify-center p-4">
         <Snowfall color="#fde047" snowflakeCount={40} style={{ opacity: 0.3 }} />
         <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-2xl">
-          <button onClick={() => { setAuthMode('select'); setLoginError(''); setLoginPass(''); }} className="text-amber-400/50 text-xs uppercase font-bold tracking-widest mb-4">← Zmień osobę</button>
-          <h2 className="text-2xl font-black text-amber-400 mb-2 font-serif italic">Witaj, {currentUser}!</h2>
+          <button onClick={() => { setAuthMode('select_profile'); setLoginError(''); setPasswordInput(''); }} className="text-amber-400/50 text-xs uppercase font-bold tracking-widest mb-4 hover:text-amber-300">← Zmień osobę</button>
+          <h2 className="text-2xl font-black text-amber-400 mb-2 font-serif italic">Witaj, {displayName}!</h2>
           <p className="text-amber-100/70 text-sm mb-6">Podaj swoje hasło do portfela.</p>
           
-          <input type="password" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleLogin()} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-6 text-center text-xl tracking-widest focus:border-amber-400" placeholder="••••••••" />
+          <input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleLogin()} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-6 text-center text-xl tracking-widest focus:border-amber-400" placeholder="••••••••" />
           
           {loginError && <p className="text-red-400 text-sm mb-4 font-bold">{loginError}</p>}
-          <button onClick={handleLogin} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-xl uppercase tracking-widest transition-colors">Wejdź do gry</button>
+          <button onClick={handleLogin} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-xl uppercase tracking-widest transition-colors shadow-lg">Wejdź do gry</button>
         </div>
       </div>
     );
@@ -325,7 +363,7 @@ export default function LottoScratch() {
       <div className="w-full bg-black/50 backdrop-blur-xl pt-10 pb-6 px-6 rounded-bl-[40px] rounded-br-[40px] shadow-[0_10px_30px_rgba(0,0,0,0.8)] z-10 sticky top-0 flex justify-between items-center border-b border-amber-500/30">
         <Link to="/" className="text-3xl text-amber-400 hover:scale-110 transition-transform drop-shadow-md">🏠</Link>
         <div className="flex flex-col items-end">
-          <span className="text-[10px] uppercase tracking-widest text-amber-200/50 font-bold mb-1">Portfel ({currentUser})</span>
+          <span className="text-[10px] uppercase tracking-widest text-amber-200/50 font-bold mb-1">Portfel ({displayName})</span>
           <div className="bg-gradient-to-r from-amber-600 to-amber-800 border border-amber-400/50 px-4 py-1 rounded-full flex items-center gap-2 shadow-inner">
             <span className="text-xl">💰</span>
             <span className="text-xl font-black text-white">{balance} zł</span>
