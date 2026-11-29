@@ -339,6 +339,11 @@ export default function Home() {
           <Link to="/zdrapki" className="w-full max-w-md group bg-gradient-to-r from-amber-600/30 to-emerald-800/30 hover:from-amber-500/40 hover:to-emerald-700/40 border border-amber-400/50 text-amber-200 px-8 py-4 rounded-full font-bold text-lg tracking-wide transition-all transform hover:scale-105 flex items-center justify-center gap-4 shadow-[0_0_20px_rgba(251,191,36,0.2)] backdrop-blur-md">
             <span className="text-2xl group-hover:scale-110 transition-transform">🎰</span> Świąteczne Kasyno
           </Link>
+
+          {/* NOWY PRZYCISK: WYDZIAŁ ŚLEDCZY */}
+          <Link to="/sledztwa" className="w-full max-w-md group bg-gradient-to-r from-red-800/30 to-slate-900/30 hover:from-red-700/40 hover:to-slate-800/40 border border-red-500/50 text-red-200 px-8 py-4 rounded-full font-bold text-lg tracking-wide transition-all transform hover:scale-105 flex items-center justify-center gap-4 shadow-[0_0_20px_rgba(220,38,38,0.2)] backdrop-blur-md">
+            <span className="text-2xl group-hover:scale-110 group-hover:-rotate-12 transition-transform">🕵️‍♂️</span> Wydział Śledczy
+          </Link>
         </div>
 
         <div className="mt-8 flex flex-col md:flex-row gap-8 items-center border-t border-white/10 pt-8 w-full justify-center">
