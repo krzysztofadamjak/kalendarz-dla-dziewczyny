@@ -152,6 +152,28 @@ export default function App() {
     return () => unsub(); // sprzątamy nasłuchiwacz
   }, [currentDay, isTestMode]);
 
+  // --- ODBLOKOWANIE AUDIO DLA iPHONE ---
+  useEffect(() => {
+    const unlockAudio = () => {
+      if ('speechSynthesis' in window) {
+        const silentUtterance = new SpeechSynthesisUtterance('');
+        silentUtterance.volume = 0; 
+        window.speechSynthesis.speak(silentUtterance);
+      }
+      
+      document.removeEventListener('touchstart', unlockAudio);
+      document.removeEventListener('click', unlockAudio);
+    };
+
+    document.addEventListener('touchstart', unlockAudio, { once: true });
+    document.addEventListener('click', unlockAudio, { once: true });
+
+    return () => {
+      document.removeEventListener('touchstart', unlockAudio);
+      document.removeEventListener('click', unlockAudio);
+    };
+  }, []);
+
   const playMagicSound = () => {
     const audio = new Audio('https://cdn.pixabay.com/audio/2022/03/15/audio_24e20f1883.mp3');
     audio.volume = 0.5;
@@ -434,7 +456,6 @@ export default function App() {
             )
           ) : (
             <div className="flex flex-col items-center w-full">
-              {/* ZDJĘCIE POJAWI SIĘ TYLKO PO ZDRAPANIU SREBERKA */}
               {isScratched && photoUrl && (
                 <div className="bg-white p-3 pb-8 rounded-sm shadow-2xl transform -rotate-1 hover:rotate-1 transition-transform duration-500 mb-8 w-auto max-w-full mx-auto relative group animate-fade-in">
                   <div className="absolute inset-0 shadow-[inset_0_0_20px_rgba(0,0,0,0.1)] pointer-events-none"></div>
