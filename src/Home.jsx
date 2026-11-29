@@ -17,7 +17,7 @@ const formatDays = (d) => {
   return 'dni';
 };
 
-// Dokładne odwzorowanie nieregularnej siatki z referencji
+// Dokładne odwzorowanie nieregularnej siatki
 const CALENDAR_DATA = [
   // Rząd 1
   { day: 12, span: 2, icon: '🍪', pattern: 'stripes', iconPos: '-left-3 -top-3 text-[3.5rem]' },
@@ -83,26 +83,27 @@ export default function Home() {
   const [error, setError] = useState('');
 
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-  const [countdownMessage, setCountdownMessage] = useState("Obliczanie czasu...");
+  const [countdownMessage, setCountdownMessage] = useState("");
   const [allUnlocked, setAllUnlocked] = useState(false);
   const [together, setTogether] = useState({ years: 0, months: 0, days: 0 });
 
-  const now = new Date();
-  const realMonth = now.getMonth();
-  const realDate = now.getDate();
+  const initialDate = new Date();
+  const realMonth = initialDate.getMonth();
+  const realDate = initialDate.getDate();
 
   useEffect(() => {
     if (!isAuthenticated) return;
 
-    // Obliczanie czasu bycia razem
+    // Obliczanie czasu bycia razem (tylko raz)
     const calculateRelationship = () => {
       const start = new Date(2015, 0, 10); 
-      let y = now.getFullYear() - start.getFullYear();
-      let m = now.getMonth() - start.getMonth();
-      let d = now.getDate() - start.getDate();
+      const currentNow = new Date();
+      let y = currentNow.getFullYear() - start.getFullYear();
+      let m = currentNow.getMonth() - start.getMonth();
+      let d = currentNow.getDate() - start.getDate();
       if (d < 0) {
         m -= 1;
-        const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+        const prevMonth = new Date(currentNow.getFullYear(), currentNow.getMonth(), 0);
         d += prevMonth.getDate();
       }
       if (m < 0) {
@@ -113,26 +114,29 @@ export default function Home() {
     };
     calculateRelationship();
 
-    // Licznik otwarcia następnego okienka
-    const interval = setInterval(() => {
+    // Funkcja aktualizująca odliczanie
+    const updateCountdown = () => {
       const currentNow = new Date();
       let targetDate = null;
       let message = "";
       
       if (currentNow.getMonth() < 11) {
+        // Jeśli jest przed Grudniem
         targetDate = new Date(currentNow.getFullYear(), 11, 1, 0, 0, 0);
         message = "Pierwsze okienko odblokuje się za:";
       } else if (currentNow.getMonth() === 11 && currentNow.getDate() < 24) {
+        // Jeśli jest Grudzień, odliczamy do północy kolejnego dnia
         targetDate = new Date(currentNow.getFullYear(), 11, currentNow.getDate() + 1, 0, 0, 0);
         message = "Następne okienko odblokuje się za:";
       } else {
+        // Po 24 Grudnia
         targetDate = null;
-        message = "Wszystkie okienka są już dostępne! 🎅";
+        message = "Do zobaczenia za rok! 🎅";
         setAllUnlocked(true);
       }
 
       if (targetDate) {
-        const diff = targetDate - currentNow;
+        const diff = targetDate.getTime() - currentNow.getTime();
         if (diff > 0) {
           setTimeLeft({
             days: Math.floor(diff / (1000 * 60 * 60 * 24)),
@@ -146,9 +150,12 @@ export default function Home() {
       } else {
         setCountdownMessage(message);
       }
-    }, 1000);
+    };
+
+    updateCountdown(); // Wywołujemy od razu, żeby nie było mignięcia "Obliczanie..."
+    const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [isAuthenticated, now]);
+  }, [isAuthenticated]); 
 
   const handleLogin = () => {
     if (password === 'stary2026') {
@@ -216,22 +223,45 @@ export default function Home() {
           </div>
         )}
 
-        {/* NOWY TYTUŁ */}
         <h1 className="text-4xl md:text-6xl text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-500 font-extrabold mb-8 text-center drop-shadow-[0_5px_15px_rgba(251,191,36,0.3)] font-serif tracking-tight mt-6 px-4">
           Kalendarz adwentowy Starej
         </h1>
         
         {/* LICZNIK ODCZEKIWANIA */}
         <div className="flex flex-col items-center mb-10 bg-white/5 backdrop-blur-xl p-6 rounded-3xl border border-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.4)] w-full max-w-lg transition-transform hover:scale-[1.02] duration-500">
-          <div className="text-amber-400/80 text-xs md:text-sm mb-4 font-bold tracking-widest uppercase text-center">{countdownMessage}</div>
+          <div className="text-amber-400/80 text-xs md:text-sm mb-4 font-bold tracking-widest uppercase text-center">
+            {countdownMessage}
+          </div>
+          
           {!allUnlocked && (
             <div className="flex gap-4 md:gap-6 text-amber-100 font-serif">
+              {/* Sekcja pokazująca DNI, tylko gdy są > 0 */}
               {timeLeft.days > 0 && (
-                <><div className="text-center flex flex-col items-center"><span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.days}</span><span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Dni</span></div><div className="text-3xl font-bold opacity-30 mt-2">:</div></>
+                <>
+                  <div className="text-center flex flex-col items-center">
+                    <span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.days}</span>
+                    <span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Dni</span>
+                  </div>
+                  <div className="text-3xl font-bold opacity-30 mt-2">:</div>
+                </>
               )}
-              <div className="text-center flex flex-col items-center"><span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.hours.toString().padStart(2, '0')}</span><span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Godz</span></div><div className="text-3xl font-bold opacity-30 mt-2">:</div>
-              <div className="text-center flex flex-col items-center"><span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.minutes.toString().padStart(2, '0')}</span><span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Min</span></div><div className="text-3xl font-bold opacity-30 mt-2">:</div>
-              <div className="text-center flex flex-col items-center"><span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.seconds.toString().padStart(2, '0')}</span><span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Sek</span></div>
+              
+              <div className="text-center flex flex-col items-center">
+                <span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.hours.toString().padStart(2, '0')}</span>
+                <span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Godz</span>
+              </div>
+              <div className="text-3xl font-bold opacity-30 mt-2">:</div>
+              
+              <div className="text-center flex flex-col items-center">
+                <span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.minutes.toString().padStart(2, '0')}</span>
+                <span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Min</span>
+              </div>
+              <div className="text-3xl font-bold opacity-30 mt-2">:</div>
+              
+              <div className="text-center flex flex-col items-center">
+                <span className="text-4xl md:text-5xl font-bold drop-shadow-lg">{timeLeft.seconds.toString().padStart(2, '0')}</span>
+                <span className="text-[10px] md:text-xs uppercase tracking-wider text-amber-400/60 mt-1">Sek</span>
+              </div>
             </div>
           )}
         </div>
@@ -244,7 +274,6 @@ export default function Home() {
               const isLocked = !isTestMode && (realMonth < 11 || (realMonth === 11 && realDate < item.day));
               const targetUrl = isTestMode ? `/test/dzien/${item.day}` : `/dzien/${item.day}`;
               
-              // Logika proporcji (Kwadrat dla span-1, prostokąt dla span-2)
               const aspectClass = item.span === 1 ? 'aspect-square' : item.span === 2 ? 'aspect-[2.1/1]' : 'aspect-[4.3/1]';
               const colSpanClass = item.span === 1 ? 'col-span-1' : item.span === 2 ? 'col-span-2' : 'col-span-4';
 
