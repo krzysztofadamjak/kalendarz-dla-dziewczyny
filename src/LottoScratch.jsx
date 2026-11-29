@@ -8,232 +8,237 @@ import Barcode from 'react-barcode';
 import { db } from './firebase';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// --- NIEPRZEZROCZYSTY I PEWNY KOMPONENT ZDRAPKI NA CANVAS ---
+// --- NIEZAWODNY KOMPONENT ZDRAPKI (100% KRYJĄCY + PŁYNNE ŚCIERANIE MYSZĄ I DOTYKIEM) ---
 function RealScratchCanvas({
   width,
   height,
   foilTheme = 'silver', // 'silver' | 'gold' | 'dark'
-  brushSize = 28,
-  finishPercent = 55,
+  brushSize = 30,
+  finishPercent = 50,
   onComplete,
   children,
 }) {
   const canvasRef = useRef(null);
-  const isDrawingRef = useRef(false);
-  const isCompletedRef = useRef(false);
-  const lastPointRef = useRef(null);
+  const containerRef = useRef(null);
+  const isDownRef = useRef(false);
+  const lastPosRef = useRef(null);
+  const doneRef = useRef(false);
 
-  useEffect(() => {
+  const drawFoil = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+    canvas.width = width;
+    canvas.height = height;
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
-    // 100% kryjąca baza folii — zero prześwitywania wyników pod spodem
-    let baseColor = '#9ca3af';
-    let highlightColor = '#cbd5e1';
-    let shadowColor = '#6b7280';
-    let textColor = '#334155';
+    let bg = '#9ca3af';
+    let stripe = '#cbd5e1';
+    let dot = '#64748b';
+    let labelColor = '#1e293b';
 
     if (foilTheme === 'gold') {
-      baseColor = '#eab308';
-      highlightColor = '#fde047';
-      shadowColor = '#ca8a04';
-      textColor = '#422006';
+      bg = '#eab308';
+      stripe = '#fef08a';
+      dot = '#ca8a04';
+      labelColor = '#451a03';
     } else if (foilTheme === 'dark') {
-      baseColor = '#475569';
-      highlightColor = '#64748b';
-      shadowColor = '#1e293b';
-      textColor = '#f8fafc';
+      bg = '#334155';
+      stripe = '#64748b';
+      dot = '#0f172a';
+      labelColor = '#f8fafc';
     }
 
-    ctx.fillStyle = baseColor;
+    // 100% kryjące tło folii
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
-    // Kryjące pasy imitujące metaliczną folię loteryjną
-    ctx.fillStyle = highlightColor;
-    for (let i = -height; i < width + height; i += 28) {
+    // Gęste ukośne pasy folii
+    ctx.fillStyle = stripe;
+    for (let x = -height; x < width + height; x += 22) {
       ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + 10, 0);
-      ctx.lineTo(i - height + 10, height);
-      ctx.lineTo(i - height, height);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 9, 0);
+      ctx.lineTo(x - height + 9, height);
+      ctx.lineTo(x - height, height);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Drobne ziarenka / kropki w pełnym kryciu
-    ctx.fillStyle = shadowColor;
-    for (let y = 8; y < height; y += 16) {
-      for (let x = 8; x < width; x += 16) {
+    // Drobna ziarnistość
+    ctx.fillStyle = dot;
+    for (let y = 6; y < height; y += 14) {
+      for (let x = 6; x < width; x += 14) {
         ctx.fillRect(x, y, 2, 2);
       }
     }
 
-    // Wyraźne, czytelne napisy na warstwie ścieralnej
-    ctx.fillStyle = textColor;
+    // Wyraźne oznaczenia "ZDRAP TUTAJ"
+    ctx.fillStyle = labelColor;
     ctx.font = '900 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (let y = 32; y < height; y += 64) {
-      for (let x = 65; x < width; x += 130) {
+    for (let y = 34; y < height; y += 64) {
+      for (let x = 75; x < width; x += 155) {
         ctx.fillText('ZDRAP TUTAJ', x, y);
       }
     }
 
-    ctx.restore();
-    isCompletedRef.current = false;
-    lastPointRef.current = null;
-  }, [width, height, foilTheme]);
+    doneRef.current = false;
+    lastPosRef.current = null;
+  };
 
   useEffect(() => {
-    const stopDrawing = () => {
-      isDrawingRef.current = false;
-      lastPointRef.current = null;
-    };
-    window.addEventListener('mouseup', stopDrawing);
-    window.addEventListener('touchend', stopDrawing);
-    window.addEventListener('touchcancel', stopDrawing);
-    return () => {
-      window.removeEventListener('mouseup', stopDrawing);
-      window.removeEventListener('touchend', stopDrawing);
-      window.removeEventListener('touchcancel', stopDrawing);
-    };
-  }, []);
+    drawFoil();
+  }, [width, height, foilTheme]);
 
-  const getLocalCoords = (clientX, clientY) => {
+  const getCoordsFromClient = (clientX, clientY) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     return {
       x: ((clientX - rect.left) / rect.width) * width,
       y: ((clientY - rect.top) / rect.height) * height,
     };
   };
 
-  const checkScratchedPercent = () => {
-    if (isCompletedRef.current) return;
+  const checkProgress = () => {
+    if (doneRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
-    const { width: cw, height: ch } = canvas;
-    const imgData = ctx.getImageData(0, 0, cw, ch).data;
-
+    const data = ctx.getImageData(0, 0, width, height).data;
     let cleared = 0;
-    let total = 0;
-    const step = 12;
+    let sampled = 0;
+    const step = 8;
 
-    for (let y = 0; y < ch; y += step) {
-      for (let x = 0; x < cw; x += step) {
-        const idx = (y * cw + x) * 4 + 3;
-        total++;
-        if (imgData[idx] < 128) {
-          cleared++;
-        }
+    for (let y = 0; y < height; y += step) {
+      for (let x = 0; x < width; x += step) {
+        const alpha = data[(y * width + x) * 4 + 3];
+        sampled++;
+        if (alpha < 128) cleared++;
       }
     }
 
-    const percent = total > 0 ? (cleared / total) * 100 : 0;
-    if (percent >= finishPercent) {
-      isCompletedRef.current = true;
-      ctx.clearRect(0, 0, cw, ch);
+    const pct = sampled > 0 ? (cleared / sampled) * 100 : 0;
+    if (pct >= finishPercent) {
+      doneRef.current = true;
+      ctx.clearRect(0, 0, width, height);
       if (onComplete) onComplete();
     }
   };
 
-  const scratchAt = (clientX, clientY) => {
-    if (isCompletedRef.current) return;
+  const eraseAt = (clientX, clientY) => {
+    if (doneRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
-    const pt = getLocalCoords(clientX, clientY);
+    const pt = getCoordsFromClient(clientX, clientY);
     if (!pt) return;
 
-    const dpr = window.devicePixelRatio || 1;
     ctx.save();
-    ctx.scale(dpr, dpr);
     ctx.globalCompositeOperation = 'destination-out';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.lineWidth = brushSize;
 
     ctx.beginPath();
-    if (lastPointRef.current) {
-      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
+    if (lastPosRef.current) {
+      ctx.moveTo(lastPosRef.current.x, lastPosRef.current.y);
       ctx.lineTo(pt.x, pt.y);
       ctx.stroke();
     } else {
-      ctx.arc(pt.x, pt.y, brushSize / 2, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, brushSize * 0.65, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
-    lastPointRef.current = pt;
-    checkScratchedPercent();
+    lastPosRef.current = pt;
+    checkProgress();
   };
 
-  // Mysz
+  useEffect(() => {
+    const onWindowMouseMove = (e) => {
+      if (!isDownRef.current || doneRef.current) return;
+      eraseAt(e.clientX, e.clientY);
+    };
+
+    const onWindowMouseUp = () => {
+      isDownRef.current = false;
+      lastPosRef.current = null;
+    };
+
+    const onWindowTouchMove = (e) => {
+      if (!isDownRef.current || doneRef.current) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      e.preventDefault();
+      eraseAt(touch.clientX, touch.clientY);
+    };
+
+    const onWindowTouchEnd = () => {
+      isDownRef.current = false;
+      lastPosRef.current = null;
+    };
+
+    window.addEventListener('mousemove', onWindowMouseMove);
+    window.addEventListener('mouseup', onWindowMouseUp);
+    window.addEventListener('touchmove', onWindowTouchMove, { passive: false });
+    window.addEventListener('touchend', onWindowTouchEnd);
+    window.addEventListener('touchcancel', onWindowTouchEnd);
+
+    return () => {
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
+      window.removeEventListener('touchmove', onWindowTouchMove);
+      window.removeEventListener('touchend', onWindowTouchEnd);
+      window.removeEventListener('touchcancel', onWindowTouchEnd);
+    };
+  }, [width, height, brushSize]);
+
   const handleMouseDown = (e) => {
-    if (e.button !== 0 || isCompletedRef.current) return;
-    isDrawingRef.current = true;
-    lastPointRef.current = null;
-    scratchAt(e.clientX, e.clientY);
+    if (e.button !== 0 || doneRef.current) return;
+    e.preventDefault();
+    isDownRef.current = true;
+    lastPosRef.current = null;
+    eraseAt(e.clientX, e.clientY);
   };
 
-  const handleMouseMove = (e) => {
-    if (!isDrawingRef.current || isCompletedRef.current) return;
-    scratchAt(e.clientX, e.clientY);
-  };
-
-  // Dotyk (telefony / tablety)
   const handleTouchStart = (e) => {
-    if (isCompletedRef.current) return;
+    if (doneRef.current) return;
     e.preventDefault();
     const touch = e.touches[0];
     if (!touch) return;
-    isDrawingRef.current = true;
-    lastPointRef.current = null;
-    scratchAt(touch.clientX, touch.clientY);
-  };
-
-  const handleTouchMove = (e) => {
-    if (!isDrawingRef.current || isCompletedRef.current) return;
-    e.preventDefault();
-    const touch = e.touches[0];
-    if (!touch) return;
-    scratchAt(touch.clientX, touch.clientY);
+    isDownRef.current = true;
+    lastPosRef.current = null;
+    eraseAt(touch.clientX, touch.clientY);
   };
 
   return (
     <div
+      ref={containerRef}
       className="relative select-none"
       style={{ width: `${width}px`, height: `${height}px`, touchAction: 'none' }}
     >
-      <div className="w-full h-full">{children}</div>
+      {/* Warstwa wyników pod spodem */}
+      <div className="w-full h-full pointer-events-none">{children}</div>
 
+      {/* Warstwa ścieralna na wierzchu */}
       <canvas
         ref={canvasRef}
         onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
         onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        className="absolute inset-0 cursor-pointer block"
-        style={{ touchAction: 'none' }}
+        className="absolute top-0 left-0 z-20 cursor-pointer block"
+        style={{ width: `${width}px`, height: `${height}px`, touchAction: 'none' }}
       />
     </div>
   );
@@ -812,8 +817,8 @@ export default function LottoScratch() {
                       width={320}
                       height={activeCard.type === 'numbers' ? 260 : 180}
                       foilTheme={activeCard.foilTheme}
-                      finishPercent={55}
-                      brushSize={28}
+                      finishPercent={50}
+                      brushSize={30}
                       onComplete={handleComplete}
                     >
                       <div className="w-full h-full p-1 flex flex-col justify-center items-center font-sans relative">
@@ -970,4 +975,5 @@ export default function LottoScratch() {
       )}
     </div>
   );
+}
 }
