@@ -5,104 +5,137 @@ import { useWindowSize } from 'react-use';
 import ScratchCard from 'react-scratchcard-v2';
 import Snowfall from 'react-snowfall';
 
-// Baza dostępnych zdrapek
+// --- BAZA ZDRAPEK ---
 const SCRATCH_CARDS = [
   { 
-    id: 'c1', 
-    name: 'Świąteczny Grosz', 
-    price: 1, 
-    topPrize: 50, 
-    color: 'from-emerald-500 to-emerald-800', 
-    type: 'match3',
-    foil: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=400&q=80', // Srebrna folia
-    desc: 'Znajdź 3 identyczne kwoty, aby wygrać!'
-  },
-  { 
-    id: 'c2', 
-    name: 'Szczęśliwa Gwiazdka', 
-    price: 5, 
-    topPrize: 500, 
-    color: 'from-blue-500 to-blue-900', 
-    type: 'match3',
+    id: 'c1', name: 'Świąteczny Grosz', price: 1, topPrize: 50, 
+    color: 'from-emerald-600 to-emerald-900', type: 'match3', 
     foil: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=400&q=80',
-    desc: 'Znajdź 3 identyczne kwoty, aby wygrać!'
+    desc: 'Znajdź 3 identyczne kwoty!'
   },
   { 
-    id: 'c3', 
-    name: 'Złoty Renifer', 
-    price: 20, 
-    topPrize: 5000, 
-    color: 'from-red-500 to-red-900', 
-    type: 'numbers',
-    foil: 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop', // Złota folia
+    id: 'c2', name: 'Trzy Akiry', price: 2, topPrize: 150, 
+    color: 'from-amber-500 to-orange-700', type: 'match3_symbol', symbol: '🐕',
+    foil: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=400&q=80',
+    desc: 'Znajdź 3 psy rasy Shiba (Akira), aby wygrać!'
+  },
+  { 
+    id: 'c3', name: 'Gdzie jest Veluś?', price: 5, topPrize: 300, 
+    color: 'from-slate-400 to-slate-700', type: 'find_symbol', symbol: '🐺',
+    foil: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=400&q=80',
+    desc: 'Znajdź Husky (Velusia), aby zgarnąć nagrodę pod nim!'
+  },
+  { 
+    id: 'c4', name: 'Worek Prezentów', price: 10, topPrize: 1000, 
+    color: 'from-red-600 to-red-900', type: 'match3', 
+    foil: 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop',
+    desc: 'Znajdź 3 identyczne kwoty!'
+  },
+  { 
+    id: 'c5', name: 'Złota Chojna', price: 20, topPrize: 5000, 
+    color: 'from-green-600 to-green-950', type: 'numbers', 
+    foil: 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop',
     desc: 'Złota liczba wygrywa przypisaną kwotę!'
   },
   { 
-    id: 'c4', 
-    name: 'DIAMENTOWY MIKOŁAJ (VIP)', 
-    price: 100, 
-    topPrize: 50000, 
-    color: 'from-slate-800 to-black', 
-    type: 'numbers',
+    id: 'c6', name: 'Wielka Bombka', price: 50, topPrize: 20000, 
+    color: 'from-purple-600 to-purple-900', type: 'match3', 
     foil: 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop',
-    desc: 'Wygrywasz, jeśli trafisz zwycięskie liczby!'
+    desc: 'Tylko wysokie wygrane! Znajdź 3 kwoty.'
+  },
+  { 
+    id: 'c7', name: 'DIAMENTOWY MIKOŁAJ', price: 100, topPrize: 100000, 
+    color: 'from-slate-900 to-black', type: 'numbers', 
+    foil: 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop',
+    desc: 'Zagraj o wszystko! Traf liczby Mikołaja.'
   }
 ];
 
-// Generator wyników (RTP ~60-70% dla zabawy, ale z gwarancją emocji)
+// --- GENERATOR LOGIKI GIER ---
 const generateGameData = (card) => {
   const isWin = Math.random() < 0.35; // 35% szans na wygraną
   let winAmount = 0;
 
   if (isWin) {
-    const multipliers = [1, 1, 2, 2, 5, 10, 20, 50, 100];
-    const m = multipliers[Math.floor(Math.pow(Math.random(), 2.5) * multipliers.length)];
+    const multipliers = [1, 1, 2, 2, 3, 5, 10, 20, 50, 100];
+    const m = multipliers[Math.floor(Math.pow(Math.random(), 2) * multipliers.length)];
     winAmount = card.price * m;
     if (winAmount > card.topPrize) winAmount = card.topPrize;
   }
 
   const result = { winAmount, cardId: card.id };
+  const dummiesPrize = [card.price, card.price * 2, card.price * 5, card.price * 10, card.topPrize];
 
   if (card.type === 'match3') {
-    // Generowanie 6 pól (3 takie same jeśli wygrana)
     let amounts = [];
-    const dummies = [card.price, card.price * 2, card.price * 5, card.price * 10, card.topPrize];
-    
     if (winAmount > 0) {
       amounts = [winAmount, winAmount, winAmount];
       while (amounts.length < 6) {
-        const dummy = dummies[Math.floor(Math.random() * dummies.length)];
+        const dummy = dummiesPrize[Math.floor(Math.random() * dummiesPrize.length)];
         if (dummy !== winAmount) amounts.push(dummy);
       }
     } else {
       while (amounts.length < 6) {
-        const dummy = dummies[Math.floor(Math.random() * dummies.length)];
-        if (amounts.filter(a => a === dummy).length < 2) amounts.push(dummy); // Max 2 takie same
+        const dummy = dummiesPrize[Math.floor(Math.random() * dummiesPrize.length)];
+        if (amounts.filter(a => a === dummy).length < 2) amounts.push(dummy);
       }
     }
-    // Mieszanie tablicy
     result.fields = amounts.sort(() => Math.random() - 0.5);
   } 
+  else if (card.type === 'match3_symbol') {
+    const animalDummies = ['🐈', '🐩', '🦊', '🐻', '🐰', '🐼'];
+    let fields = [];
+    if (winAmount > 0) {
+      fields = [card.symbol, card.symbol, card.symbol];
+      while (fields.length < 6) fields.push(animalDummies[Math.floor(Math.random() * animalDummies.length)]);
+    } else {
+      let symCount = 0;
+      while (fields.length < 6) {
+        const dummy = animalDummies[Math.floor(Math.random() * animalDummies.length)];
+        if (symCount < 2 && Math.random() < 0.2) {
+          fields.push(card.symbol);
+          symCount++;
+        } else {
+          fields.push(dummy);
+        }
+      }
+    }
+    result.fields = fields.sort(() => Math.random() - 0.5);
+  }
+  else if (card.type === 'find_symbol') {
+    const xmasDummies = ['⛄', '🦌', '🐧', '🛷', '❄️', '🎄'];
+    let fields = [];
+    if (winAmount > 0) {
+      fields.push({ symbol: card.symbol, prize: winAmount });
+      while (fields.length < 6) {
+        fields.push({ 
+          symbol: xmasDummies[Math.floor(Math.random() * xmasDummies.length)], 
+          prize: dummiesPrize[Math.floor(Math.random() * dummiesPrize.length)] 
+        });
+      }
+    } else {
+      while (fields.length < 6) {
+        fields.push({ 
+          symbol: xmasDummies[Math.floor(Math.random() * xmasDummies.length)], 
+          prize: dummiesPrize[Math.floor(Math.random() * dummiesPrize.length)] 
+        });
+      }
+    }
+    result.fields = fields.sort(() => Math.random() - 0.5);
+  }
   else if (card.type === 'numbers') {
-    // Generowanie "Wygrywających liczb" i "Twoich liczb"
     const winningNums = [Math.floor(Math.random() * 40) + 1, Math.floor(Math.random() * 40) + 1];
     let yourNums = [];
-    
     if (winAmount > 0) {
-      // Wrzucamy jedną wygrywającą
       yourNums.push({ num: winningNums[0], prize: winAmount });
       while (yourNums.length < 6) {
         const rNum = Math.floor(Math.random() * 40) + 1;
-        if (!winningNums.includes(rNum)) {
-          yourNums.push({ num: rNum, prize: dummiesRandom(card) });
-        }
+        if (!winningNums.includes(rNum)) yourNums.push({ num: rNum, prize: dummiesPrize[Math.floor(Math.random() * dummiesPrize.length)] });
       }
     } else {
       while (yourNums.length < 6) {
         const rNum = Math.floor(Math.random() * 40) + 1;
-        if (!winningNums.includes(rNum)) {
-          yourNums.push({ num: rNum, prize: dummiesRandom(card) });
-        }
+        if (!winningNums.includes(rNum)) yourNums.push({ num: rNum, prize: dummiesPrize[Math.floor(Math.random() * dummiesPrize.length)] });
       }
     }
     result.winningNums = winningNums;
@@ -112,37 +145,68 @@ const generateGameData = (card) => {
   return result;
 };
 
-const dummiesRandom = (card) => {
-  const d = [card.price, card.price * 5, card.price * 10, card.topPrize];
-  return d[Math.floor(Math.random() * d.length)];
-};
 
 export default function LottoScratch() {
   const { width, height } = useWindowSize();
-  const [balance, setBalance] = useState(0);
   
+  // LOGOWANIE I STANY UŻYTKOWNIKA
+  const [authMode, setAuthMode] = useState('loading'); // 'loading'|'setup'|'select'|'login'|'app'
+  const [currentUser, setCurrentUser] = useState(null); // 'Stary' | 'Stara'
+  const [setupStary, setSetupStary] = useState('');
+  const [setupStara, setSetupStara] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  const [balance, setBalance] = useState(0);
   const [view, setView] = useState('store'); // 'store' | 'play'
   const [activeCard, setActiveCard] = useState(null);
   const [gameData, setGameData] = useState(null);
   const [isScratched, setIsScratched] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
 
-  // Ładowanie portfela
+  // --- INIT AUTORYZACJI ---
   useEffect(() => {
-    const savedBalance = localStorage.getItem('wallet_balance_2026');
-    if (savedBalance) {
-      setBalance(parseInt(savedBalance, 10));
+    const pStary = localStorage.getItem('casino_pass_stary');
+    const pStara = localStorage.getItem('casino_pass_stara');
+    if (!pStary || !pStara) {
+      setAuthMode('setup');
     } else {
-      // Dajemy bonus startowy jeśli portfel jest pusty!
-      localStorage.setItem('wallet_balance_2026', '50');
-      setBalance(50);
+      setAuthMode('select');
     }
   }, []);
 
+  const handleSetup = () => {
+    if (setupStary.length < 3 || setupStara.length < 3) {
+      setLoginError('Hasła muszą mieć min. 3 znaki!');
+      return;
+    }
+    localStorage.setItem('casino_pass_stary', setupStary);
+    localStorage.setItem('casino_pass_stara', setupStara);
+    // Dajemy powitalny bonus po 100 zł na osobę
+    localStorage.setItem('casino_balance_Stary', '100');
+    localStorage.setItem('casino_balance_Stara', '100');
+    setAuthMode('select');
+    setLoginError('');
+  };
+
+  const handleLogin = () => {
+    const savedPass = localStorage.getItem(`casino_pass_${currentUser.toLowerCase()}`);
+    if (loginPass === savedPass) {
+      const bal = localStorage.getItem(`casino_balance_${currentUser}`);
+      setBalance(parseInt(bal || '0', 10));
+      setAuthMode('app');
+      setLoginError('');
+    } else {
+      setLoginError('Nieprawidłowe hasło!');
+      setLoginPass('');
+    }
+  };
+
+  // --- LOGIKA GRY ---
   const updateBalance = (amount) => {
     const newBal = balance + amount;
     setBalance(newBal);
-    localStorage.setItem('wallet_balance_2026', newBal.toString());
+    localStorage.setItem(`casino_balance_${currentUser}`, newBal.toString());
   };
 
   const buyCard = (card) => {
@@ -174,7 +238,7 @@ export default function LottoScratch() {
       }, 500);
     } else {
       setTimeout(() => {
-        const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3'); // smutny dzwiek
+        const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3');
         audio.volume = 0.5;
         audio.play().catch(()=>{});
       }, 500);
@@ -188,64 +252,121 @@ export default function LottoScratch() {
     setShowConfetti(false);
   };
 
+  // --- RENDERY AUTORYZACJI ---
+  if (authMode === 'loading') return null;
+
+  if (authMode === 'setup') {
+    return (
+      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex flex-col items-center justify-center p-4">
+        <Snowfall color="#fde047" snowflakeCount={40} style={{ opacity: 0.3 }} />
+        <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-[0_0_40px_rgba(251,191,36,0.2)]">
+          <h2 className="text-3xl font-black text-amber-400 mb-2 font-serif italic">Witajcie w Kasynie!</h2>
+          <p className="text-amber-100/70 text-sm mb-6">Ustawcie swoje tajne hasła dostępu do osobistych portfeli.</p>
+          
+          <div className="text-left text-amber-200 text-xs font-bold uppercase tracking-widest mb-1 ml-2">Hasło dla Starego</div>
+          <input type="password" value={setupStary} onChange={(e) => setSetupStary(e.target.value)} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-4 text-center focus:border-amber-400" placeholder="••••••••" />
+          
+          <div className="text-left text-amber-200 text-xs font-bold uppercase tracking-widest mb-1 ml-2">Hasło dla Starej</div>
+          <input type="password" value={setupStara} onChange={(e) => setSetupStara(e.target.value)} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-6 text-center focus:border-amber-400" placeholder="••••••••" />
+          
+          {loginError && <p className="text-red-400 text-sm mb-4 font-bold">{loginError}</p>}
+          <button onClick={handleSetup} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-xl uppercase tracking-widest transition-colors">Utwórz konta</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (authMode === 'select') {
+    return (
+      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex flex-col items-center justify-center p-4">
+        <Snowfall color="#fde047" snowflakeCount={40} style={{ opacity: 0.3 }} />
+        <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-2xl">
+          <h2 className="text-3xl font-black text-amber-400 mb-6 font-serif italic">Kto gra?</h2>
+          <div className="flex gap-4">
+            <button onClick={() => { setCurrentUser('Stary'); setAuthMode('login'); }} className="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white p-6 rounded-2xl flex flex-col items-center gap-2 transition-all">
+              <span className="text-4xl">🧔‍♂️</span>
+              <span className="font-bold tracking-widest">STARY</span>
+            </button>
+            <button onClick={() => { setCurrentUser('Stara'); setAuthMode('login'); }} className="flex-1 bg-red-900/50 hover:bg-red-800/50 border border-red-700/50 text-white p-6 rounded-2xl flex flex-col items-center gap-2 transition-all">
+              <span className="text-4xl">👩</span>
+              <span className="font-bold tracking-widest">STARA</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (authMode === 'login') {
+    return (
+      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-black flex flex-col items-center justify-center p-4">
+        <Snowfall color="#fde047" snowflakeCount={40} style={{ opacity: 0.3 }} />
+        <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-amber-500/30 text-center shadow-2xl">
+          <button onClick={() => { setAuthMode('select'); setLoginError(''); setLoginPass(''); }} className="text-amber-400/50 text-xs uppercase font-bold tracking-widest mb-4">← Zmień osobę</button>
+          <h2 className="text-2xl font-black text-amber-400 mb-2 font-serif italic">Witaj, {currentUser}!</h2>
+          <p className="text-amber-100/70 text-sm mb-6">Podaj swoje hasło do portfela.</p>
+          
+          <input type="password" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleLogin()} className="w-full bg-black/50 border border-white/20 text-white rounded-xl p-3 mb-6 text-center text-xl tracking-widest focus:border-amber-400" placeholder="••••••••" />
+          
+          {loginError && <p className="text-red-400 text-sm mb-4 font-bold">{loginError}</p>}
+          <button onClick={handleLogin} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-xl uppercase tracking-widest transition-colors">Wejdź do gry</button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- RENDER GŁÓWNEJ APLIKACJI KASYNA ---
   return (
-    <div className="min-h-screen bg-[#96a99e] flex flex-col items-center relative overflow-x-hidden font-sans pb-12">
-      <Snowfall color="#ffffff" snowflakeCount={40} style={{ opacity: 0.3, zIndex: 0 }} />
-      {showConfetti && <Confetti width={width} height={height} recycle={false} numberOfPieces={800} gravity={0.2} />}
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-950 via-black to-emerald-950 flex flex-col items-center relative overflow-x-hidden font-sans pb-12">
+      <Snowfall color="#fde047" snowflakeCount={40} style={{ opacity: 0.2, zIndex: 0 }} />
+      {showConfetti && <Confetti width={width} height={height} recycle={false} numberOfPieces={800} gravity={0.2} colors={['#fde047', '#10b981', '#ef4444', '#ffffff']} />}
 
       {/* NAGŁÓWEK KIOSKU */}
-      <div className="w-full bg-[#e3d1be] pt-8 pb-6 px-6 rounded-bl-[40px] rounded-br-[40px] shadow-lg z-10 sticky top-0 flex justify-between items-center border-b-4 border-[#b46d32]">
-        <Link to="/" className="text-3xl text-slate-800 hover:scale-110 transition-transform drop-shadow-md">
-          🏠
-        </Link>
+      <div className="w-full bg-black/50 backdrop-blur-xl pt-10 pb-6 px-6 rounded-bl-[40px] rounded-br-[40px] shadow-[0_10px_30px_rgba(0,0,0,0.8)] z-10 sticky top-0 flex justify-between items-center border-b border-amber-500/30">
+        <Link to="/" className="text-3xl text-amber-400 hover:scale-110 transition-transform drop-shadow-md">🏠</Link>
         <div className="flex flex-col items-end">
-          <span className="text-[10px] uppercase tracking-widest text-[#865939] font-bold">Twój Portfel</span>
-          <div className="bg-white/50 border-2 border-[#b46d32] px-4 py-1 rounded-full flex items-center gap-2 shadow-inner">
+          <span className="text-[10px] uppercase tracking-widest text-amber-200/50 font-bold mb-1">Portfel ({currentUser})</span>
+          <div className="bg-gradient-to-r from-amber-600 to-amber-800 border border-amber-400/50 px-4 py-1 rounded-full flex items-center gap-2 shadow-inner">
             <span className="text-xl">💰</span>
-            <span className="text-2xl font-black text-slate-800">{balance} zł</span>
+            <span className="text-xl font-black text-white">{balance} zł</span>
           </div>
         </div>
       </div>
 
       {view === 'store' ? (
         <div className="w-full max-w-2xl px-4 mt-8 z-10 flex flex-col items-center">
-          <h1 className="text-4xl font-black text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.3)] mb-2 text-center italic tracking-wider">
+          <h1 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-600 drop-shadow-[0_4px_10px_rgba(251,191,36,0.3)] mb-2 text-center font-serif italic tracking-wider">
             ŚWIĄTECZNE LOTTO
           </h1>
-          <p className="text-slate-800 font-bold mb-8 uppercase tracking-widest text-sm bg-white/40 px-4 py-1 rounded-full">
-            Wybierz zdrapkę dla siebie
-          </p>
+          <p className="text-amber-100/60 font-bold mb-8 uppercase tracking-widest text-xs">Wybierz zdrapkę i spróbuj szczęścia</p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
             {SCRATCH_CARDS.map((card) => (
-              <div key={card.id} className={`bg-gradient-to-br ${card.color} rounded-2xl p-1 shadow-xl transform transition-transform hover:scale-[1.03] hover:shadow-2xl relative overflow-hidden group`}>
-                {/* Cena w narożniku */}
-                <div className="absolute top-0 right-0 bg-yellow-400 text-black font-black px-4 py-2 rounded-bl-xl text-xl z-20 shadow-md">
+              <div key={card.id} className={`bg-gradient-to-br ${card.color} rounded-2xl p-1 shadow-xl transform transition-transform hover:scale-[1.03] hover:shadow-[0_0_30px_rgba(251,191,36,0.2)] relative overflow-hidden group border border-white/10`}>
+                <div className="absolute top-0 right-0 bg-gradient-to-br from-amber-300 to-amber-500 text-red-950 font-black px-4 py-2 rounded-bl-xl text-xl z-20 shadow-md">
                   {card.price} zł
                 </div>
                 
-                {/* Wnętrze karty w sklepie */}
-                <div className="bg-black/20 h-full w-full rounded-xl p-5 border border-white/20 relative z-10 flex flex-col justify-between">
+                <div className="bg-black/30 h-full w-full rounded-xl p-5 relative z-10 flex flex-col justify-between backdrop-blur-sm">
                   <div>
                     <h3 className="text-white font-black text-2xl uppercase italic drop-shadow-md pr-12 leading-tight mb-1">{card.name}</h3>
-                    <p className="text-white/80 text-xs font-bold uppercase tracking-wider">Główna wygrana:</p>
-                    <p className="text-yellow-400 font-black text-3xl drop-shadow-[0_2px_5px_rgba(0,0,0,0.5)] mb-4">{card.topPrize} zł</p>
+                    <p className="text-white/60 text-[10px] font-bold uppercase tracking-widest">Główna wygrana:</p>
+                    <p className="text-amber-400 font-black text-3xl drop-shadow-[0_2px_5px_rgba(0,0,0,0.5)] mb-4">{card.topPrize} zł</p>
                   </div>
                   
                   <button 
                     onClick={() => buyCard(card)}
                     disabled={balance < card.price}
-                    className={`w-full py-3 rounded-xl font-black text-lg shadow-lg uppercase tracking-wide transition-all ${
+                    className={`w-full py-3 rounded-xl font-black text-sm uppercase tracking-widest transition-all ${
                       balance >= card.price 
-                        ? 'bg-white text-slate-900 hover:bg-yellow-300' 
-                        : 'bg-black/40 text-white/40 cursor-not-allowed'
+                        ? 'bg-white/10 text-white border border-white/30 hover:bg-amber-400 hover:text-black hover:border-amber-400' 
+                        : 'bg-black/40 text-white/20 border border-white/5 cursor-not-allowed'
                     }`}
                   >
-                    {balance >= card.price ? 'Kupuję' : 'Brak środków'}
+                    {balance >= card.price ? 'Kupuję Zdrapkę' : 'Brak Środków'}
                   </button>
                 </div>
-                {/* Ozdobny wzór */}
-                <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] pointer-events-none"></div>
+                <div className="absolute inset-0 opacity-[0.03] bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] pointer-events-none"></div>
               </div>
             ))}
           </div>
@@ -253,50 +374,48 @@ export default function LottoScratch() {
       ) : (
         /* WIDOK ZDRAPYWANIA */
         <div className="w-full max-w-md px-4 mt-8 z-10 flex flex-col items-center animate-fade-in">
-          <button onClick={closeCard} className="mb-6 bg-white/20 hover:bg-white/40 border border-white/40 text-white px-6 py-2 rounded-full font-bold uppercase tracking-widest text-xs transition-colors shadow-md">
-            ← Wróć do kiosku
+          <button onClick={closeCard} className="mb-6 bg-white/5 hover:bg-white/10 border border-white/20 text-amber-100/70 px-6 py-2 rounded-full font-bold uppercase tracking-widest text-[10px] transition-colors shadow-md backdrop-blur-md">
+            ← Wrzuć do kosza i wróć
           </button>
 
-          {/* FIZYCZNA KARTA */}
-          <div className={`bg-gradient-to-br ${activeCard.color} w-[340px] rounded-3xl p-2 shadow-[0_20px_50px_rgba(0,0,0,0.5)] relative overflow-hidden border-2 border-white/10`}>
+          <div className={`bg-gradient-to-br ${activeCard.color} w-[340px] rounded-3xl p-2 shadow-[0_20px_50px_rgba(0,0,0,0.8)] relative overflow-hidden border border-white/20`}>
             <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] pointer-events-none"></div>
             
-            <div className="bg-black/30 border border-white/20 rounded-2xl p-4 flex flex-col items-center relative z-10">
+            <div className="bg-black/40 border border-white/10 rounded-2xl p-4 flex flex-col items-center relative z-10 backdrop-blur-md">
               
-              {/* BRANDING KARTY */}
               <div className="flex justify-between w-full items-start mb-4">
-                <div className="bg-white px-3 py-1 rounded-md shadow-inner">
-                  <span className="text-black font-black text-lg italic">{activeCard.price} zł</span>
+                <div className="bg-gradient-to-b from-amber-200 to-amber-400 px-3 py-1 rounded-md shadow-inner border border-amber-600">
+                  <span className="text-red-950 font-black text-lg italic">{activeCard.price} zł</span>
                 </div>
-                <h2 className="text-white font-black text-xl italic text-right uppercase leading-none drop-shadow-md">
+                <h2 className="text-white font-black text-xl italic text-right uppercase leading-none drop-shadow-md font-serif">
                   {activeCard.name.split(' ').map((w,i)=><div key={i}>{w}</div>)}
                 </h2>
               </div>
               
-              <div className="w-full bg-black/40 text-white/90 text-[10px] text-center uppercase tracking-widest py-1 mb-4 rounded border border-white/10">
+              <div className="w-full bg-black/60 text-amber-200/80 text-[9px] text-center uppercase tracking-widest py-1.5 px-2 mb-4 rounded border border-white/5 font-bold">
                 {activeCard.desc}
               </div>
 
               {/* OBSZAR ZDRAPKI */}
-              <div className="relative rounded-xl overflow-hidden shadow-[0_0_20px_rgba(0,0,0,0.6)] border-4 border-slate-300/30 bg-white">
+              <div className="relative rounded-xl overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] border-4 border-slate-300/20 bg-[#e3d1be]">
                 <ScratchCard
                   width={300}
-                  height={activeCard.type === 'match3' ? 200 : 250}
+                  height={activeCard.type.includes('match') || activeCard.type === 'find_symbol' ? 200 : 250}
                   image={activeCard.foil}
-                  finishPercent={65}
+                  finishPercent={60}
                   onComplete={handleComplete}
                   brushSize={25}
                 >
-                  {/* WNĘTRZE POD FOLIĄ */}
                   <div className="w-full h-full p-2 bg-[url('https://www.transparenttextures.com/patterns/cream-paper.png')] flex flex-col justify-center items-center">
                     
+                    {/* MECHANIKA MATCH 3 KWOTY */}
                     {activeCard.type === 'match3' && (
                       <div className="grid grid-cols-3 gap-2 w-full h-full">
                         {gameData.fields.map((amount, i) => (
-                          <div key={i} className={`flex items-center justify-center font-black text-2xl border-2 border-dashed rounded-lg ${
+                          <div key={i} className={`flex items-center justify-center font-black text-xl md:text-2xl border border-dashed rounded-lg ${
                             isScratched && gameData.winAmount > 0 && amount === gameData.winAmount 
-                              ? 'text-green-600 border-green-500 bg-green-50' 
-                              : 'text-slate-800 border-slate-300'
+                              ? 'text-red-700 border-red-500 bg-red-50 shadow-inner' 
+                              : 'text-slate-700 border-slate-400/50'
                           }`}>
                             {amount}
                           </div>
@@ -304,29 +423,65 @@ export default function LottoScratch() {
                       </div>
                     )}
 
+                    {/* MECHANIKA MATCH 3 SYMBOLE (AKIRA) */}
+                    {activeCard.type === 'match3_symbol' && (
+                      <div className="flex flex-col w-full h-full">
+                         <div className="text-center text-[10px] uppercase font-bold text-slate-500 mb-1 border-b border-slate-300 pb-1">Wygrana: <span className="text-red-700">{gameData.winAmount > 0 ? gameData.winAmount : gameData.cardId === 'c2' ? '150' : '50'} zł</span></div>
+                         <div className="grid grid-cols-3 gap-2 flex-1">
+                          {gameData.fields.map((sym, i) => (
+                            <div key={i} className={`flex items-center justify-center text-4xl border border-dashed rounded-lg ${
+                              isScratched && gameData.winAmount > 0 && sym === activeCard.symbol
+                                ? 'bg-amber-100 border-amber-500 shadow-inner scale-105 transition-transform'
+                                : 'border-slate-400/50'
+                            }`}>
+                              {sym}
+                            </div>
+                          ))}
+                         </div>
+                      </div>
+                    )}
+
+                    {/* MECHANIKA ZNAJDŹ SYMBOL (VELUŚ) */}
+                    {activeCard.type === 'find_symbol' && (
+                      <div className="grid grid-cols-3 gap-2 w-full h-full">
+                        {gameData.fields.map((item, i) => {
+                          const isWinCell = item.symbol === activeCard.symbol;
+                          return (
+                            <div key={i} className={`flex flex-col items-center justify-center border border-dashed rounded-lg ${
+                              isScratched && isWinCell
+                                ? 'bg-blue-50 border-blue-500 shadow-inner scale-105 transition-transform'
+                                : 'border-slate-400/50'
+                            }`}>
+                              <span className="text-3xl drop-shadow-sm">{item.symbol}</span>
+                              <span className={`text-[10px] font-black ${isScratched && isWinCell ? 'text-blue-700' : 'text-slate-500'}`}>{item.prize} zł</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {/* MECHANIKA ZŁOTE LICZBY */}
                     {activeCard.type === 'numbers' && (
                       <div className="w-full h-full flex flex-col gap-2">
-                        {/* Wygrywające liczby */}
-                        <div className="bg-yellow-100 border-2 border-yellow-400 rounded-lg p-1 flex flex-col items-center">
-                          <span className="text-[9px] uppercase font-bold text-yellow-800">Wygrywające liczby</span>
+                        <div className="bg-amber-100 border border-amber-400 rounded-lg p-1 flex flex-col items-center shadow-inner">
+                          <span className="text-[8px] uppercase font-black tracking-widest text-amber-800">Liczby Mikołaja</span>
                           <div className="flex gap-4">
                             {gameData.winningNums.map((n, i) => (
-                              <span key={i} className="font-black text-xl text-black border border-black rounded-full w-8 h-8 flex items-center justify-center bg-white">{n}</span>
+                              <span key={i} className="font-black text-xl text-slate-800 border border-slate-400 rounded-full w-8 h-8 flex items-center justify-center bg-white shadow-sm">{n}</span>
                             ))}
                           </div>
                         </div>
-                        {/* Twoje liczby */}
                         <div className="grid grid-cols-3 gap-1 flex-1">
                           {gameData.yourNums.map((item, i) => {
                             const isWinningNumber = gameData.winningNums.includes(item.num);
                             return (
-                              <div key={i} className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg ${
+                              <div key={i} className={`flex flex-col items-center justify-center border border-dashed rounded-lg ${
                                 isScratched && isWinningNumber
-                                  ? 'border-green-500 bg-green-100'
-                                  : 'border-slate-300'
+                                  ? 'border-emerald-500 bg-emerald-50 shadow-inner scale-105 transition-transform'
+                                  : 'border-slate-400/50'
                               }`}>
                                 <span className="font-black text-lg text-slate-800">{item.num}</span>
-                                <span className={`text-[10px] font-bold ${isScratched && isWinningNumber ? 'text-green-600 text-sm' : 'text-slate-500'}`}>
+                                <span className={`text-[9px] font-black uppercase ${isScratched && isWinningNumber ? 'text-emerald-700' : 'text-slate-500'}`}>
                                   {item.prize} zł
                                 </span>
                               </div>
@@ -335,46 +490,44 @@ export default function LottoScratch() {
                         </div>
                       </div>
                     )}
-
                   </div>
                 </ScratchCard>
               </div>
 
-              {/* BARCODE NA DOLE DLA REALIZMU */}
-              <div className="mt-4 opacity-50 flex flex-col items-center">
+              <div className="mt-4 opacity-30 flex flex-col items-center">
                 <div className="h-6 w-48 flex gap-[2px]">
                   {[...Array(40)].map((_, i) => (
                     <div key={i} className="bg-white h-full" style={{ width: `${Math.random() * 3 + 1}px` }}></div>
                   ))}
                 </div>
-                <span className="text-white text-[8px] font-mono mt-1 tracking-widest">LOTTO-2026-{activeCard.id.toUpperCase()}-{Math.floor(Math.random()*9000+1000)}</span>
+                <span className="text-white text-[8px] font-mono mt-1 tracking-widest">XMAS-26-{activeCard.id.toUpperCase()}-{Math.floor(Math.random()*9000+1000)}</span>
               </div>
 
             </div>
           </div>
 
-          {/* KOMUNIKAT PO ZDRAPANIU */}
+          {/* KOMUNIKATY */}
           {isScratched && (
             <div className="mt-6 w-full animate-fade-in">
               {gameData.winAmount > 0 ? (
-                <div className="bg-white border-4 border-green-500 rounded-3xl p-6 text-center shadow-[0_10px_30px_rgba(34,197,94,0.4)]">
-                  <h3 className="text-green-600 font-black text-2xl uppercase tracking-widest mb-1">Wygrana!</h3>
-                  <p className="text-5xl font-black text-slate-800 mb-4">{gameData.winAmount} zł</p>
-                  <p className="text-sm font-bold text-slate-500">Dodano do Twojego portfela.</p>
+                <div className="bg-black/40 backdrop-blur-md border border-amber-400/50 rounded-3xl p-6 text-center shadow-[0_0_40px_rgba(251,191,36,0.3)]">
+                  <h3 className="text-amber-400 font-black text-2xl uppercase tracking-widest mb-1 font-serif">Wygrana!</h3>
+                  <p className="text-5xl font-black text-white mb-4 drop-shadow-[0_2px_10px_rgba(251,191,36,0.5)]">{gameData.winAmount} zł</p>
+                  <p className="text-xs font-bold text-amber-200/50 uppercase tracking-widest">Kasa leci do portfela</p>
                 </div>
               ) : (
-                <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 text-center shadow-lg">
-                  <h3 className="text-white font-bold text-xl mb-2">Brak wygranej 😢</h3>
-                  <p className="text-sm text-white/70">Spróbuj szczęścia w kolejnej zdrapce!</p>
+                <div className="bg-black/30 backdrop-blur-md border border-white/10 rounded-3xl p-6 text-center shadow-lg">
+                  <h3 className="text-white/80 font-bold text-xl mb-2 font-serif">Brak wygranej 😢</h3>
+                  <p className="text-xs text-white/40 uppercase tracking-widest">Spróbuj szczęścia w kolejnej!</p>
                 </div>
               )}
             </div>
           )}
 
           {!isScratched && (
-             <div className="mt-6 flex items-center gap-2 text-white/80 animate-pulse">
-               <span className="text-2xl">👆</span>
-               <span className="font-bold tracking-widest text-sm uppercase">Zdrap sreberko!</span>
+             <div className="mt-8 flex items-center justify-center gap-3 text-amber-200/80 animate-pulse bg-black/40 px-6 py-2 rounded-full border border-amber-500/30 backdrop-blur-sm">
+               <span className="text-xl">👆</span>
+               <span className="font-bold tracking-widest text-xs uppercase">Zdrap sreberko palcem!</span>
              </div>
           )}
         </div>
