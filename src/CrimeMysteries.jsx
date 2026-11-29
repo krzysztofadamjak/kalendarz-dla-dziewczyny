@@ -804,7 +804,7 @@ export default function CrimeMysteries() {
           </section>
         </div>
 
-        {/* MODAL NAKAZU ARESZTOWANIA (Wybór dowodu - zoptymalizowany pod iPhone) */}
+        {/* MODAL NAKAZU ARESZTOWANIA (Wybór dowodu - zoptymalizowany pod iPhone z rozwijanym pouczeniem) */}
         {arrestTarget && (
           <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-md overflow-y-auto">
              <div className="bg-slate-200 border-4 border-slate-800 p-5 sm:p-8 max-w-lg w-full rounded shadow-2xl relative max-h-[90dvh] overflow-y-auto my-auto">
@@ -814,8 +814,8 @@ export default function CrimeMysteries() {
                   Z pełną świadomością swoich przywilejów konstytucyjnych i materialnej odpowiedzialności zawodowej, uroczyście ryzykujesz wnioskowanie izolacyjne i środek zapobiegawczy przed sądem dla osoby fizycznej:<br/><strong className="text-red-700 text-lg sm:text-2xl mt-2 sm:mt-3 block underline decoration-4 decoration-red-400 break-words">{arrestTarget.name}</strong>
                 </p>
                 
-                <div className="mb-5 sm:mb-8">
-                  <label className="block text-[10px] sm:text-[11px] font-black uppercase mb-2 sm:mb-3 text-slate-800 leading-relaxed">Dopasuj i wybierz jeden kluczowy dowód procesowy w 100% potwierdzający materialną winę wymienionego oskarżonego i w sposób inżynieryjny wykluczający bezsprzecznie wszystkie inne, postawione wcześniej hipotezy alibi na miejscu zbrodni:</label>
+                <div className="mb-5 sm:mb-6">
+                  <label className="block text-[10px] sm:text-[11px] font-black uppercase mb-2 sm:mb-3 text-slate-800 leading-relaxed">Dopasuj i wybierz jeden kluczowy dowód procesowy w 100% potwierdzający materialną winę wymienionego oskarżonego i w sposób inżynieryjny wylkuczający bezsprzecznie wszystkie inne, postawione wcześniej hipotezy alibi na miejscu zbrodni:</label>
                   <select 
                     value={selectedEvidence} 
                     onChange={(e) => setSelectedEvidence(e.target.value)} 
@@ -835,10 +835,16 @@ export default function CrimeMysteries() {
                   )}
                 </div>
 
-                <div className="bg-red-100 border-2 border-red-400 p-3.5 sm:p-5 mb-5 sm:mb-8 text-[11px] text-red-900 font-bold text-left sm:text-justify leading-relaxed shadow-sm rounded">
-                  ⚠️ KRYTYCZNE OSTRZEŻENIE PROCEDURALNE: Wskazanie niewinnej osoby LUB błędnego dowodu skutkuje natychmiastowym odrzuceniem wniosku przez prokuratora. Otrzymasz karę{' '}
-                  <span className="font-black text-red-700 text-xs sm:text-sm">-200 zł</span>, a sprawa trafi na stałe jako <strong>Zimna Sprawa</strong>. Masz tylko <strong>1 próbę</strong>.
-                </div>
+                <details className="bg-red-100 border-2 border-red-400 p-3.5 sm:p-4 mb-5 sm:mb-8 text-[11px] text-red-900 font-bold leading-relaxed shadow-sm rounded group">
+                  <summary className="cursor-pointer font-black uppercase text-red-950 select-none list-none flex items-center justify-between gap-2">
+                    <span>⚠️ KRYTYCZNE OSTRZEŻENIE PROCEDURALNE I POUCZENIE DLA DETEKTYWA (Kliknij, aby rozwinąć)</span>
+                    <span className="text-xs shrink-0 group-open:rotate-180 transition-transform">▼</span>
+                  </summary>
+                  <div className="mt-3 pt-3 border-t border-red-300 text-left sm:text-justify">
+                    Skazanie błędnej i niewinnej w świetle polskiego prawa osoby fizycznej LUB podciągnięcie i powiązanie z wnioskiem chociażby źle sformułowanego i logicznie niepasującego dowodu poszlakowego z listy rejestrowanej w systemie biurokratycznym, skutkuje natychmiastowym i nieodwołalnym ODRZUCENIEM twojego sformułowanego wniosku bezpośrednio podczas tajnego orzekania na sali sądowej w trybie zaocznym przez przewodniczącego prokuratora. 
+                    <br/><br/>Zostaniesz wtedy z miejsca srogo i bezapelacyjnie ukarany potężną redukcją i grzywną z oficjalnego budżetu wydziału finansowego na kwotę <span className="font-black text-red-700 text-xs sm:text-sm">-200 zł</span> za kolosalne naruszenie i zniszczenie karier urzędniczych, a przerażony, morderczo instynktowny sprawca skutecznie zniszczy dowody i ucieknie bez śladu wektorami ucieczkowymi za granicę kraju pod fałszywym pretekstem biznesowym. Cała zebrana spawa trafi pośpiesznie z permanentnym statusem tajności do ciemnej, biurokratycznej szuflady na samym dnie archiwum policyjnego z ostateczną, nieusuwalną czerwoną pieczątką jako mroczna (Zimna Sprawa, bez szans na apelację po latach)! BĄDŹ NADZWYCZAJ OSTROŻNY, ZŁOŻENIE WNIOSKU OZNACZA ŻE MASZ TYLKO I WYŁĄCZNIE 1 (SŁOWNIE: JEDNĄ) MOŻLIWĄ STRZAŁĘ DO CELU W SYSTEMIE SĄDOWYM!
+                  </div>
+                </details>
 
                 <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                   <button type="button" onClick={() => {setArrestTarget(null); setSelectedEvidence('');}} className="w-full sm:flex-1 bg-slate-500 hover:bg-slate-600 text-white font-bold py-3 sm:py-4 px-3 uppercase text-[10px] tracking-widest shadow-md transition-colors border border-slate-600 rounded">Wycofaj się i analizuj dalej</button>
