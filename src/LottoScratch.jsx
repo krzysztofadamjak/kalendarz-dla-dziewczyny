@@ -4,13 +4,13 @@ import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
 import ScratchCard from 'react-scratchcard-v2';
 import Snowfall from 'react-snowfall';
-import Barcode from 'react-barcode'; // NOWA PACZKA!
+import Barcode from 'react-barcode'; 
 
 import { db } from './firebase';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// Najbardziej realistyczna darmowa tekstura folii (matowe srebro)
-const REAL_FOIL = 'https://images.unsplash.com/photo-1621360841013-c76831f12560?q=80&w=400&auto=format&fit=crop'; 
+// Złota, sprawdzona folia (ta sama, która w 100% działa w kalendarzu)
+const REAL_FOIL = 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop'; 
 
 const SCRATCH_CARDS = [
   { 
@@ -236,7 +236,6 @@ export default function LottoScratch() {
     if (balance < card.price) return;
     updateBalance(-card.price);
     
-    // Generowanie unikalnego numeru seryjnego do kodu kreskowego
     const randomSerial = Math.floor(10000000000 + Math.random() * 90000000000).toString();
     setSerialNumber(randomSerial);
     
@@ -275,7 +274,6 @@ export default function LottoScratch() {
     setShowConfetti(false);
   };
 
-  // --- RENDERY AUTORYZACJI ---
   if (authMode === 'loading') return <div className="min-h-screen bg-black flex items-center justify-center p-4"><div className="text-amber-400 font-bold animate-pulse">Łączenie z bazą Mikołaja...</div></div>;
 
   if (authMode === 'select_profile') {
@@ -317,7 +315,6 @@ export default function LottoScratch() {
     );
   }
 
-  // --- GŁÓWNA APLIKACJA KASYNA ---
   return (
     <div className="min-h-screen bg-[#001738] flex flex-col items-center relative overflow-x-hidden font-sans pb-12">
       <Snowfall color="#ffffff" snowflakeCount={30} style={{ opacity: 0.2, zIndex: 0 }} />
@@ -386,27 +383,21 @@ export default function LottoScratch() {
           </div>
         </div>
       ) : (
-        /* --- EKRAN ZDRAPYWANIA (PROJEKT ZBLIŻONY DO ORYGINAŁÓW) --- */
-        <div className="w-full max-w-md px-2 mt-4 z-10 flex flex-col items-center animate-fade-in">
+        /* --- EKRAN ZDRAPYWANIA --- */
+        <div className="w-full px-2 mt-4 z-10 flex flex-col items-center animate-fade-in">
           <button onClick={closeCard} className="mb-3 bg-white/10 hover:bg-white/20 text-white/80 px-6 py-2 rounded-full font-bold uppercase tracking-widest text-[10px] transition-colors border border-white/20">
             Wyrzuć zdrapkę
           </button>
 
-          {/* BIAŁY MARGINES DRUKARSKI */}
-          <div className="bg-white p-1 rounded-sm w-full shadow-[0_20px_50px_rgba(0,0,0,0.8)] relative">
-            
-            {/* OBRÓCONY TEKST NA MARGINESIE (BOK) */}
+          <div className="bg-white p-1 rounded-sm w-full max-w-[340px] shadow-[0_20px_50px_rgba(0,0,0,0.8)] relative">
             <div className="absolute -right-3 top-1/2 -translate-y-1/2 origin-right -rotate-90 text-[7px] font-black uppercase tracking-widest text-slate-800 z-30">
               <span className="text-yellow-500 mr-1">▲</span> ZDRAP TYLKO DO WYPŁATY
             </div>
 
-            {/* WNĘTRZE ZDRAPKI */}
             <div className={`w-full bg-gradient-to-b ${activeCard.color} relative overflow-hidden border border-slate-300 rounded-sm`}>
               <div className="absolute inset-0 bg-stars opacity-50 mix-blend-screen pointer-events-none"></div>
               
               <div className="relative z-10 flex flex-col pt-4">
-                
-                {/* Sekcja Tytułowa */}
                 <div className="flex flex-col items-center text-center px-4 mb-2">
                   <div className="absolute top-2 left-2 bg-yellow-400 text-black font-black w-8 h-8 rounded-full flex items-center justify-center text-sm shadow-md border-2 border-black z-20">
                     {activeCard.price}zł
@@ -420,7 +411,6 @@ export default function LottoScratch() {
                   </h2>
                 </div>
                 
-                {/* Baner Wygranej Owalny */}
                 <div className="px-4 mb-3">
                   <div className={`w-full ${activeCard.bannerColor} border-[3px] border-yellow-500 rounded-[50%] py-1.5 flex justify-center items-center shadow-lg transform -skew-x-6`}>
                     <span className="text-yellow-300 font-black text-xl uppercase italic drop-shadow-md">
@@ -429,32 +419,32 @@ export default function LottoScratch() {
                   </div>
                 </div>
 
-                {/* Opis zasad (mały druczek nad polem gry) */}
                 <div className="px-5 mb-2">
                   <p className="text-white text-[9px] text-center font-bold tracking-wide uppercase leading-tight drop-shadow-md" style={{textShadow: '1px 1px 2px black'}}>
                     {activeCard.desc} Wygrane sumują się.
                   </p>
                 </div>
 
-                {/* POLE DO ZDRAPYWANIA */}
-                <div className="px-3 pb-3">
-                  <div className={`relative w-full rounded-sm overflow-hidden border-2 border-slate-700 shadow-inner ${activeCard.bgPattern}`}>
+                {/* POLE DO ZDRAPYWANIA - DODANO TOUCH-ACTION: NONE oraz idealnie stałą szerokość */}
+                <div className="px-2 pb-3 w-full flex justify-center">
+                  <div 
+                    className={`relative rounded-sm overflow-hidden border-2 border-slate-700 shadow-inner ${activeCard.bgPattern}`}
+                    style={{ touchAction: 'none', width: '320px' }} 
+                  >
                     <ScratchCard
-                      width={350}
-                      height={activeCard.type === 'numbers' ? 280 : 200}
+                      key={activeCard.id + view} 
+                      width={320}
+                      height={activeCard.type === 'numbers' ? 260 : 180}
                       image={activeCard.foil}
                       finishPercent={60}
                       onComplete={handleComplete}
                       brushSize={25}
                     >
-                      <div className="w-full h-full p-2 flex flex-col justify-center items-center font-sans relative">
-                        
-                        {/* WODNY ZNAK POD FOLIĄ */}
+                      <div className="w-full h-full p-1 flex flex-col justify-center items-center font-sans relative">
                         <div className="absolute inset-0 opacity-10 flex flex-wrap justify-center items-center gap-4 text-4xl pointer-events-none">
                           XMAS XMAS XMAS XMAS
                         </div>
                         
-                        {/* MECHANIKA MATCH 3 KWOTY */}
                         {activeCard.type === 'match3' && (
                           <div className="grid grid-cols-3 gap-[2px] w-full h-full">
                             {gameData.fields.map((amount, i) => (
@@ -468,10 +458,9 @@ export default function LottoScratch() {
                           </div>
                         )}
 
-                        {/* MECHANIKA MATCH 3 SYMBOLE */}
                         {activeCard.type === 'match3_symbol' && (
                           <div className="flex flex-col w-full h-full relative z-10">
-                             <div className="text-center text-[10px] uppercase font-bold text-slate-600 mb-1 border-b-2 border-slate-300 border-dashed pb-1">Wygrana: <span className="text-red-700 font-black">{gameData.winAmount > 0 ? gameData.winAmount : cardId === 'c2' ? '150' : '50'} zł</span></div>
+                             <div className="text-center text-[10px] uppercase font-bold text-slate-600 mb-1 border-b-2 border-slate-300 border-dashed pb-1">Wygrana: <span className="text-red-700 font-black">{gameData.winAmount > 0 ? gameData.winAmount : activeCard.id === 'c2' ? '150' : '50'} zł</span></div>
                              <div className="grid grid-cols-3 gap-1 flex-1">
                               {gameData.fields.map((sym, i) => (
                                 <div key={i} className="flex items-center justify-center text-4xl border-b border-r border-slate-300/60 p-2">
@@ -482,7 +471,6 @@ export default function LottoScratch() {
                           </div>
                         )}
 
-                        {/* MECHANIKA ZNAJDŹ SYMBOL */}
                         {activeCard.type === 'find_symbol' && (
                           <div className="grid grid-cols-3 gap-1 w-full h-full relative z-10">
                             {gameData.fields.map((item, i) => {
@@ -498,7 +486,6 @@ export default function LottoScratch() {
                           </div>
                         )}
 
-                        {/* MECHANIKA ZŁOTE LICZBY */}
                         {activeCard.type === 'numbers' && (
                           <div className="w-full h-full flex flex-col relative z-10">
                             <div className="flex flex-col items-center border-b-2 border-slate-400 border-dashed pb-2 mb-2 pt-1">
@@ -531,14 +518,12 @@ export default function LottoScratch() {
                   </div>
                 </div>
 
-                {/* DOLNY PASEK Z KODEM KRESKOWYM */}
                 <div className="px-3 pb-2 opacity-90 flex flex-col w-full bg-white/90 pt-1">
                    <div className="flex justify-between items-center px-1">
                       <span className="text-black font-lotto-serial text-[9px] font-bold">
                         0627-{activeCard.price.toString().padStart(5, '0')}-038
                       </span>
                       <div className="flex flex-col items-center flex-1 mx-2">
-                        {/* Prawdziwy, renderowany kod kreskowy! */}
                         <Barcode value={serialNumber} width={1} height={20} displayValue={false} background="transparent" />
                         <span className="text-black text-[10px] font-lotto-serial font-bold mt-0.5">{serialNumber}</span>
                       </div>
@@ -550,14 +535,12 @@ export default function LottoScratch() {
                      Zdrap całe pole gry. Wygrana wypłacana natychmiastowo na wirtualne saldo gracza. Prawdopodobieństwo wygranej to wyłącznie kwestia szczęścia.
                    </p>
                 </div>
-
               </div>
             </div>
           </div>
 
-          {/* KOMUNIKATY WYGRANEJ POD ZDRAPKĄ */}
           {isScratched && (
-            <div className="mt-4 w-full animate-fade-in pb-12">
+            <div className="mt-4 w-full max-w-[340px] animate-fade-in pb-12">
               {gameData.winAmount > 0 ? (
                 <div className="bg-yellow-400 rounded-2xl p-4 text-center shadow-[0_0_30px_rgba(250,204,21,0.4)] border-2 border-yellow-200">
                   <h3 className="text-black font-black text-xl uppercase tracking-widest mb-1">WYGRYWASZ</h3>
