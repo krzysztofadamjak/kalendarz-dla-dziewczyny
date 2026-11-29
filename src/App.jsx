@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { db } from './firebase';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, onSnapshot } from 'firebase/firestore';
 import html2canvas from 'html2canvas';
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
@@ -78,6 +78,7 @@ export default function App() {
 
   const typedQuestion = useTypewriter(trivia?.q || '', 45, startTyping);
 
+  // Kary od Grincha
   useEffect(() => {
     const penaltyEndTime = localStorage.getItem(`grinch_penalty_day_${currentDay}`);
     if (penaltyEndTime) {
@@ -104,53 +105,51 @@ export default function App() {
     return () => clearInterval(timer);
   }, [grinchTimeLeft, currentDay]);
 
+  // Pobieranie danych (zmienione na onSnapshot dla zdjęć)
   useEffect(() => {
-    const fetchVoucherData = async () => {
-      try {
-        const docRef = doc(db, "vouchers", currentDay.toString());
-        const docSnap = await getDoc(docRef);
-        
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          setPhotoUrl(data.photoUrl || null);
-          setReaction(data.reaction || null);
-          setIsCompleted(data.isCompleted || false);
-          
-          if (data.question && data.ansA && data.ansB && data.ansC) {
-            setTrivia({ q: data.question, A: data.ansA, B: data.ansB, C: data.ansC, correct: data.correctAns || 'A' });
-          }
+    const storageKey = isTestMode ? `test_voucher_day_${currentDay}` : `voucher_day_${currentDay}`;
+    
+    // Wczytanie z localStorage, żeby zapobiec migotaniu interfejsu
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+      setVoucher(saved);
+      setHasDrawn(true);
+      setIsScratched(true); 
+    } else {
+      setVoucher(null);
+      setHasDrawn(false);
+      setIsScratched(false);
+      setStartTyping(true); 
+    }
 
-          if (!isTestMode) {
-            if (data.drawnVoucher) {
-              setVoucher(data.drawnVoucher);
-              setHasDrawn(true);
-              setIsScratched(true);
-              return; 
-            } else {
-              localStorage.removeItem(`voucher_day_${currentDay}`);
-              localStorage.removeItem(`time_scratched_voucher_day_${currentDay}`);
-              localStorage.removeItem(`completed_voucher_day_${currentDay}`);
-            }
+    // Nasłuchiwanie zmian na bieżąco z Firebase
+    const unsub = onSnapshot(doc(db, "vouchers", currentDay.toString()), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setPhotoUrl(data.photoUrl || null);
+        setReaction(data.reaction || null);
+        setIsCompleted(data.isCompleted || false);
+        
+        if (data.question && data.ansA && data.ansB && data.ansC) {
+          setTrivia({ q: data.question, A: data.ansA, B: data.ansB, C: data.ansC, correct: data.correctAns || 'A' });
+        }
+
+        if (!isTestMode) {
+          if (data.drawnVoucher) {
+            setVoucher(data.drawnVoucher);
+            setHasDrawn(true);
+            setIsScratched(true);
+          } else if (!saved) {
+            // Jeśli nie ma bonu w bazie ani lokalnie
+            localStorage.removeItem(`voucher_day_${currentDay}`);
+            localStorage.removeItem(`time_scratched_voucher_day_${currentDay}`);
+            localStorage.removeItem(`completed_voucher_day_${currentDay}`);
           }
         }
-      } catch (e) {
-        console.log("Błąd pobierania danych", e);
       }
+    });
 
-      const storageKey = isTestMode ? `test_voucher_day_${currentDay}` : `voucher_day_${currentDay}`;
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        setVoucher(saved);
-        setHasDrawn(true);
-        setIsScratched(true); 
-      } else {
-        setVoucher(null);
-        setHasDrawn(false);
-        setIsScratched(false);
-        setStartTyping(true); 
-      }
-    };
-    fetchVoucherData();
+    return () => unsub(); // sprzątamy nasłuchiwacz
   }, [currentDay, isTestMode]);
 
   const playMagicSound = () => {
@@ -435,8 +434,9 @@ export default function App() {
             )
           ) : (
             <div className="flex flex-col items-center w-full">
-              {photoUrl && (
-                <div className="bg-white p-3 pb-8 rounded-sm shadow-2xl transform -rotate-1 hover:rotate-1 transition-transform duration-500 mb-8 w-auto max-w-full mx-auto relative group">
+              {/* ZDJĘCIE POJAWI SIĘ TYLKO PO ZDRAPANIU SREBERKA */}
+              {isScratched && photoUrl && (
+                <div className="bg-white p-3 pb-8 rounded-sm shadow-2xl transform -rotate-1 hover:rotate-1 transition-transform duration-500 mb-8 w-auto max-w-full mx-auto relative group animate-fade-in">
                   <div className="absolute inset-0 shadow-[inset_0_0_20px_rgba(0,0,0,0.1)] pointer-events-none"></div>
                   <img src={photoUrl} alt="Wspomnienie" className="w-auto h-auto max-w-full max-h-[45vh] border border-slate-100 object-cover" crossOrigin="anonymous" />
                   <p className="text-center text-slate-800 font-serif mt-5 text-xl italic opacity-80 group-hover:opacity-100 transition-opacity">Nasze wspomnienie</p>
