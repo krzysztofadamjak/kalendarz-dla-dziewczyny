@@ -1,3 +1,23 @@
+@import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Oswald:wght@700;900&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* --- FOTNY DLA ZDRAPEK LOTTO --- */
+.font-lotto-title { 
+  font-family: 'Oswald', sans-serif; 
+}
+
+.font-lotto-serial { 
+  font-family: 'Courier Prime', monospace; 
+}
+
+/* --- EFEKTY WIZUALNE ZDRAPEK --- */
+/* Ekstremalny obrys 3D dla tytułów zdrapek na wzór prawdziwych */
+.text-stroke-3d {
+  text-shadow: 
+    -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000,
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    0px 4px 0 #000, 0px 5px 5px rgba(0,0,0,0.8);
+}
