@@ -183,7 +183,6 @@ export default function App() {
     setScanProgress(0);
     setScanLogs(["[INIT] Nawiązywanie szyfrowanego połączenia z Biegunem Północnym..."]);
 
-    // Dźwięk hakowania/komputera
     const scanAudio = new Audio('https://cdn.pixabay.com/audio/2022/03/24/audio_3db61a7a14.mp3');
     scanAudio.volume = 0.3;
     scanAudio.play().catch(()=>{});
@@ -212,18 +211,17 @@ export default function App() {
         clearInterval(interval);
         setTimeout(() => {
           setIsScanning(false);
-          setShowScanner(false); // Chowamy skaner
-          drawVoucher();         // I dopiero teraz losujemy bon!
+          setShowScanner(false); 
+          drawVoucher();         
         }, 1800); 
       }
-    }, 80); // Szybkość "hakowania"
+    }, 80); 
   };
 
   const handleTriviaAnswer = (selected) => {
     if (grinchTimeLeft > 0) return; 
 
     if (selected === trivia.correct) {
-      // ZAMIAST OD RAZU LOSOWAĆ, ODPALAMY SKANER
       setShowScanner(true);
     } else {
       playGrinchSound();
@@ -262,7 +260,6 @@ export default function App() {
     setIsScratched(true);
     playMagicSound();
     setShowConfetti(true);
-    
     playSantaVoice(voucher);
     
     const now = new Date().getTime();
@@ -352,17 +349,16 @@ export default function App() {
           style={{ opacity: isGrinchMode ? 0.8 : 0.4, zIndex: 0 }} 
         />
 
-        <div ref={captureRef} className="flex flex-col items-center w-full z-10 pt-8 pb-4 px-4 rounded-3xl">
+        <div ref={captureRef} className="flex flex-col items-center w-full max-w-lg z-10 pt-6 pb-4 px-4 rounded-3xl">
           {isTestMode && <div className="bg-red-500/20 text-red-300 border border-red-500/50 px-4 py-1 rounded-full font-bold mb-4 text-xs tracking-widest backdrop-blur-sm">TRYB TESTOWY</div>}
           
-          <h1 className={`text-5xl md:text-7xl font-extrabold mb-10 font-serif drop-shadow-[0_5px_15px_rgba(251,191,36,0.2)] ${isGrinchMode ? 'text-slate-500' : 'text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-500'}`}>
+          <h1 className={`text-5xl md:text-7xl font-extrabold mb-8 font-serif drop-shadow-[0_5px_15px_rgba(251,191,36,0.2)] ${isGrinchMode ? 'text-slate-500' : 'text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-500'}`}>
             Grudzień {currentDay}
           </h1>
           
           {!hasDrawn ? (
-            // JEŚLI MAMY POKAZAĆ SKANER HAKERSKI:
             showScanner ? (
-              <div className="bg-black/95 border-2 border-emerald-500 p-8 rounded-2xl w-full max-w-md font-mono text-emerald-400 shadow-[0_0_40px_rgba(16,185,129,0.3)] animate-fade-in text-left">
+              <div className="bg-black/95 border-2 border-emerald-500 p-8 rounded-2xl w-full font-mono text-emerald-400 shadow-[0_0_40px_rgba(16,185,129,0.3)] animate-fade-in text-left">
                 <h3 className="text-center text-lg mb-6 text-emerald-500 font-bold border-b border-emerald-500/30 pb-3 flex items-center justify-center gap-2">
                   <span>🕵️</span> TERMINAL BIEGUNA PÓŁNOCNEGO
                 </h3>
@@ -397,8 +393,7 @@ export default function App() {
                 )}
               </div>
             ) : trivia ? (
-              // STANDARDOWY WIDOK ZAGADKI
-              <div className={`backdrop-blur-xl border p-8 rounded-3xl max-w-md w-full text-center shadow-[0_8px_32px_rgba(0,0,0,0.4)] relative overflow-hidden transition-colors duration-1000 ${isGrinchMode ? 'bg-black/80 border-slate-700' : 'bg-black/40 border-white/10'}`}>
+              <div className={`backdrop-blur-xl border p-8 rounded-3xl w-full text-center shadow-[0_8px_32px_rgba(0,0,0,0.4)] relative overflow-hidden transition-colors duration-1000 ${isGrinchMode ? 'bg-black/80 border-slate-700' : 'bg-black/40 border-white/10'}`}>
                 
                 {isGrinchMode ? (
                   <div className="flex flex-col items-center justify-center py-6 animate-fade-in">
@@ -434,13 +429,12 @@ export default function App() {
                 )}
               </div>
             ) : (
-              // BRAK ZAGADKI - ODPALAMY SKANER BEZPOŚREDNIO
               <button onClick={() => setShowScanner(true)} disabled={isLoading} className="bg-gradient-to-br from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white font-bold py-5 px-12 rounded-full shadow-[0_10px_40px_rgba(16,185,129,0.5)] transition-all transform hover:scale-105 font-serif text-xl border border-emerald-400/50 flex items-center gap-3">
                 Rozpocznij autoryzację <span className="text-2xl">🔐</span>
               </button>
             )
           ) : (
-            <div className="flex flex-col items-center w-full max-w-md">
+            <div className="flex flex-col items-center w-full">
               {photoUrl && (
                 <div className="bg-white p-3 pb-8 rounded-sm shadow-2xl transform -rotate-1 hover:rotate-1 transition-transform duration-500 mb-8 w-auto max-w-full mx-auto relative group">
                   <div className="absolute inset-0 shadow-[inset_0_0_20px_rgba(0,0,0,0.1)] pointer-events-none"></div>
