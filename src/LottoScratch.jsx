@@ -8,13 +8,13 @@ import Barcode from 'react-barcode';
 import { db } from './firebase';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// --- NIEZAWODNY KOMPONENT ZDRAPKI NA CZYSTYM CANVAS ---
+// --- NIEPRZEZROCZYSTY I PEWNY KOMPONENT ZDRAPKI NA CANVAS ---
 function RealScratchCanvas({
   width,
   height,
-  foilColor = '#94a3b8',
-  brushSize = 24,
-  finishPercent = 60,
+  foilTheme = 'silver', // 'silver' | 'gold' | 'dark'
+  brushSize = 28,
+  finishPercent = 55,
   onComplete,
   children,
 }) {
@@ -38,26 +38,56 @@ function RealScratchCanvas({
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
 
-    // Warstwa bazowa folii
-    ctx.fillStyle = foilColor;
+    // 100% kryjąca baza folii — zero prześwitywania wyników pod spodem
+    let baseColor = '#9ca3af';
+    let highlightColor = '#cbd5e1';
+    let shadowColor = '#6b7280';
+    let textColor = '#334155';
+
+    if (foilTheme === 'gold') {
+      baseColor = '#eab308';
+      highlightColor = '#fde047';
+      shadowColor = '#ca8a04';
+      textColor = '#422006';
+    } else if (foilTheme === 'dark') {
+      baseColor = '#475569';
+      highlightColor = '#64748b';
+      shadowColor = '#1e293b';
+      textColor = '#f8fafc';
+    }
+
+    ctx.fillStyle = baseColor;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtelna metaliczna tekstura i wzór zdrapki
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, 'rgba(255,255,255,0.28)');
-    grad.addColorStop(0.5, 'rgba(255,255,255,0.04)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.18)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
+    // Kryjące pasy imitujące metaliczną folię loteryjną
+    ctx.fillStyle = highlightColor;
+    for (let i = -height; i < width + height; i += 28) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 10, 0);
+      ctx.lineTo(i - height + 10, height);
+      ctx.lineTo(i - height, height);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // Delikatny napis na warstwie ścieralnej
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    // Drobne ziarenka / kropki w pełnym kryciu
+    ctx.fillStyle = shadowColor;
+    for (let y = 8; y < height; y += 16) {
+      for (let x = 8; x < width; x += 16) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    // Wyraźne, czytelne napisy na warstwie ścieralnej
+    ctx.fillStyle = textColor;
     ctx.font = '900 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (let y = 26; y < height; y += 52) {
-      for (let x = 55; x < width; x += 110) {
+    for (let y = 32; y < height; y += 64) {
+      for (let x = 65; x < width; x += 130) {
         ctx.fillText('ZDRAP TUTAJ', x, y);
       }
     }
@@ -65,7 +95,22 @@ function RealScratchCanvas({
     ctx.restore();
     isCompletedRef.current = false;
     lastPointRef.current = null;
-  }, [width, height, foilColor]);
+  }, [width, height, foilTheme]);
+
+  useEffect(() => {
+    const stopDrawing = () => {
+      isDrawingRef.current = false;
+      lastPointRef.current = null;
+    };
+    window.addEventListener('mouseup', stopDrawing);
+    window.addEventListener('touchend', stopDrawing);
+    window.addEventListener('touchcancel', stopDrawing);
+    return () => {
+      window.removeEventListener('mouseup', stopDrawing);
+      window.removeEventListener('touchend', stopDrawing);
+      window.removeEventListener('touchcancel', stopDrawing);
+    };
+  }, []);
 
   const getLocalCoords = (clientX, clientY) => {
     const canvas = canvasRef.current;
@@ -87,34 +132,37 @@ function RealScratchCanvas({
     const { width: cw, height: ch } = canvas;
     const imgData = ctx.getImageData(0, 0, cw, ch).data;
 
-    let transparentPixels = 0;
-    let totalSampled = 0;
-    const step = 16; // szybkie próbkowanie co 4 piksele w obu osiach
+    let cleared = 0;
+    let total = 0;
+    const step = 12;
 
     for (let y = 0; y < ch; y += step) {
       for (let x = 0; x < cw; x += step) {
-        const idx = (y * cw + x) * 4 + 3; // kanał alpha
-        totalSampled++;
+        const idx = (y * cw + x) * 4 + 3;
+        total++;
         if (imgData[idx] < 128) {
-          transparentPixels++;
+          cleared++;
         }
       }
     }
 
-    const percent = totalSampled > 0 ? (transparentPixels / totalSampled) * 100 : 0;
+    const percent = total > 0 ? (cleared / total) * 100 : 0;
     if (percent >= finishPercent) {
       isCompletedRef.current = true;
-      // Czyścimy resztę folii dla czystego efektu odsłonięcia
       ctx.clearRect(0, 0, cw, ch);
       if (onComplete) onComplete();
     }
   };
 
-  const scratchBetween = (fromPt, toPt) => {
+  const scratchAt = (clientX, clientY) => {
+    if (isCompletedRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const pt = getLocalCoords(clientX, clientY);
+    if (!pt) return;
 
     const dpr = window.devicePixelRatio || 1;
     ctx.save();
@@ -125,42 +173,50 @@ function RealScratchCanvas({
     ctx.lineWidth = brushSize;
 
     ctx.beginPath();
-    if (fromPt) {
-      ctx.moveTo(fromPt.x, fromPt.y);
-      ctx.lineTo(toPt.x, toPt.y);
+    if (lastPointRef.current) {
+      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
+      ctx.lineTo(pt.x, pt.y);
       ctx.stroke();
     } else {
-      ctx.arc(toPt.x, toPt.y, brushSize / 2, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, brushSize / 2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
+    lastPointRef.current = pt;
     checkScratchedPercent();
   };
 
-  const handlePointerDown = (e) => {
-    if (isCompletedRef.current) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+  // Mysz
+  const handleMouseDown = (e) => {
+    if (e.button !== 0 || isCompletedRef.current) return;
     isDrawingRef.current = true;
-    const pt = getLocalCoords(e.clientX, e.clientY);
-    lastPointRef.current = pt;
-    if (pt) scratchBetween(null, pt);
-  };
-
-  const handlePointerMove = (e) => {
-    if (!isDrawingRef.current || isCompletedRef.current) return;
-    const pt = getLocalCoords(e.clientX, e.clientY);
-    if (pt) {
-      scratchBetween(lastPointRef.current, pt);
-      lastPointRef.current = pt;
-    }
-  };
-
-  const handlePointerUp = (e) => {
-    if (!isDrawingRef.current) return;
-    isDrawingRef.current = false;
     lastPointRef.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    scratchAt(e.clientX, e.clientY);
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isDrawingRef.current || isCompletedRef.current) return;
+    scratchAt(e.clientX, e.clientY);
+  };
+
+  // Dotyk (telefony / tablety)
+  const handleTouchStart = (e) => {
+    if (isCompletedRef.current) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    if (!touch) return;
+    isDrawingRef.current = true;
+    lastPointRef.current = null;
+    scratchAt(touch.clientX, touch.clientY);
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isDrawingRef.current || isCompletedRef.current) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    if (!touch) return;
+    scratchAt(touch.clientX, touch.clientY);
   };
 
   return (
@@ -168,17 +224,15 @@ function RealScratchCanvas({
       className="relative select-none"
       style={{ width: `${width}px`, height: `${height}px`, touchAction: 'none' }}
     >
-      {/* Warstwa pod spodem (wyniki / symbole) */}
       <div className="w-full h-full">{children}</div>
 
-      {/* Warstwa ścieralna na wierzchu */}
       <canvas
         ref={canvasRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        className="absolute inset-0 cursor-pointer"
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        className="absolute inset-0 cursor-pointer block"
         style={{ touchAction: 'none' }}
       />
     </div>
@@ -196,7 +250,7 @@ const SCRATCH_CARDS = [
     bgPattern: 'bg-emerald-50',
     titleColor: 'text-white',
     bannerColor: 'bg-emerald-900',
-    foilColor: '#94a3b8',
+    foilTheme: 'silver',
     desc: 'Znajdź 3 identyczne kwoty pod warstwą ścieralną.',
   },
   {
@@ -210,7 +264,7 @@ const SCRATCH_CARDS = [
     bgPattern: 'bg-orange-50',
     titleColor: 'text-yellow-300',
     bannerColor: 'bg-red-900',
-    foilColor: '#94a3b8',
+    foilTheme: 'silver',
     desc: 'Zdejmij warstwę, skompletuj 3 Akiry i odbierz nagrodę!',
   },
   {
@@ -224,7 +278,7 @@ const SCRATCH_CARDS = [
     bgPattern: 'bg-white',
     titleColor: 'text-white',
     bannerColor: 'bg-indigo-800',
-    foilColor: '#94a3b8',
+    foilTheme: 'silver',
     desc: 'Znajdź Husky (Velusia), by wygrać kwotę przypisaną do pola.',
   },
   {
@@ -237,7 +291,7 @@ const SCRATCH_CARDS = [
     bgPattern: 'bg-red-50',
     titleColor: 'text-yellow-400',
     bannerColor: 'bg-black',
-    foilColor: '#94a3b8',
+    foilTheme: 'silver',
     desc: 'Znajdź 3 identyczne kwoty.',
   },
   {
@@ -250,7 +304,7 @@ const SCRATCH_CARDS = [
     bgPattern: 'bg-[#eef5cd]',
     titleColor: 'text-yellow-300',
     bannerColor: 'bg-emerald-900',
-    foilColor: '#eab308',
+    foilTheme: 'gold',
     desc: 'Jeżeli "TWOJE LICZBY" są takie same jak "LICZBY MIKOŁAJA" wygrywasz!',
   },
   {
@@ -263,7 +317,7 @@ const SCRATCH_CARDS = [
     bgPattern: 'bg-pink-50',
     titleColor: 'text-white',
     bannerColor: 'bg-fuchsia-950',
-    foilColor: '#94a3b8',
+    foilTheme: 'gold',
     desc: 'Znajdź 3 identyczne wysokie kwoty.',
   },
   {
@@ -276,7 +330,7 @@ const SCRATCH_CARDS = [
     bgPattern: 'bg-slate-100',
     titleColor: 'text-cyan-300',
     bannerColor: 'bg-slate-800',
-    foilColor: '#64748b',
+    foilTheme: 'dark',
     desc: 'Zagraj o wszystko. Traf wygrywające liczby.',
   },
 ];
@@ -505,13 +559,13 @@ export default function LottoScratch() {
         audio.play().catch(() => {});
         setShowConfetti(true);
         updateBalance(gameData.winAmount);
-      }, 400);
+      }, 300);
     } else {
       setTimeout(() => {
         const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3');
         audio.volume = 0.5;
         audio.play().catch(() => {});
-      }, 400);
+      }, 300);
     }
   };
 
@@ -757,9 +811,9 @@ export default function LottoScratch() {
                     <RealScratchCanvas
                       width={320}
                       height={activeCard.type === 'numbers' ? 260 : 180}
-                      foilColor={activeCard.foilColor}
-                      finishPercent={60}
-                      brushSize={24}
+                      foilTheme={activeCard.foilTheme}
+                      finishPercent={55}
+                      brushSize={28}
                       onComplete={handleComplete}
                     >
                       <div className="w-full h-full p-1 flex flex-col justify-center items-center font-sans relative">
