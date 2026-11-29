@@ -87,8 +87,8 @@ const DEFAULT_CASES = [
     intro: 'RAPORT KRYMINALISTYCZNY: Śródka, Poznań. W bocznej alejce za muralem odnaleziono zmasakrowane ciało 40-letniego właściciela modnej restauracji fusion. Złodziej zabrał portfel ofiary, próbując upozorować typowy rozbój z użyciem siły. Jednakże, lekarz medycyny sądowej obecny na miejscu odrzuca ten motyw. Uwagę techników zwraca precyzyjny, geometryczny i niezwykle ciężki charakter pęknięcia kości potylicznej czaszki, sugerujący użycie narzędzia zbrodni o nietypowej dla ulicznych bójek specyfikacji fizycznej.',
     clues: [
       'Analiza cybernetyczna sprzętu: Z chmury iCloud powiązanej z rozbitym telefonem ofiary wyciągnięto ostatnią zapisaną wiadomość SMS do dłużnika: "Nie mam tych pieniędzy, poczekaj tydzień. Te twoje zagraniczne odżywki i podejrzane proszki to syf, nikomu tego tu nie wcisnę".',
-      'Dokładna obdukcja patologiczna: Czaszka ofiary posiada wgniecenie o głębokim, półokrągłym kształcie, które kończy się absolutnie gładkim, płaskim dnem u podstawy uderzenia. Taki profil uderzeniowy wyklucza tradycyjne kije bejsbolowe, pręty zbrojeniowe czy trzonki siekier.',
-      'Akta wywiadu środowiskowego: Żona denata ukrywała głośny romans z jednym z podejrzanych. Świadkowie zeznają, że mężczyzna ten porusza się SUV-em, na którego tylnej kanapie zawsze przewozi sprzęt o skrajnie dużej wadze własnej.'
+      'Raport patologa: Przyczyną nagłego zgonu było pojedyncze, miażdżące uderzenie w potylicę tępym narzędziem. Kształt rany jest charakterystyczny – to głębokie półkole, które dziwnie kończy się absolutnie płaskim spodem, co wyklucza tradycyjne kije bejsbolowe, rurki hydrauliczne czy młotki.',
+      'Notatka z wywiadu środowiskowego: Śledczy ustalili, że żona denata ukrywała głośny romans z jednym z wytypowanych przez policję podejrzanych. Mężczyzna ten był wielokrotnie widywany pod jej domem, i nigdy nie rozstawał się z potężną, wypchaną ciężkim żelastwem sportową torbą podróżną, którą zawsze woził na tylnym siedzeniu auta.'
     ],
     hint: 'Skup się na fizycznym profilu narzędzia zbrodni. Półokrągła, żeliwna kula ścięta płasko u podstawy, ważąca dziesiątki kilogramów... Pistolet czy nóż szefa kuchni nijak się mają do tak brutalnych obrażeń miażdżących.',
     labItem: 'Odprysk czarnej, utwardzonej gumy technicznej zabezpieczony pincetą w fałdach marynarki przygniecionego ciała.',
@@ -146,18 +146,18 @@ const DEFAULT_CASES = [
     id: 'case_5', title: 'Tajemnica Domków nad Morzem', type: 'Zbrodnia Zuchwała', difficulty: 'Trudna', reward: 700, minRankLevel: 2,
     intro: 'NOTATKA INSPEKTORA WIDMO: Głucha, po-sezonowa zima w nadmorskiej miejscowości wypoczynkowej Żydowo. W luksusowym, opuszczonym domku inwestycyjnym doszło do rzadko spotykanej, zuchwałej i precyzyjnej kradzieży bezcennych akt notarialnych oraz planów zagospodarowania przestrzennego. Analiza bezpieczeństwa wykazała, że ryglowane zamki antywłamaniowe oraz pancerne drzwi frontowe pozostały w stanie nietkniętym i zaplombowanym. Jedyną drogą infiltracji i ucieczki okazał się wciśnięty głęboko we framugę pod sufitem wąziutki lufcik wentylacyjny, którego szerokość wprawiła techników w osłupienie.',
     clues: [
-      'Kalkulacja biomechaniczna otwarcia: Inżynierowie przeprowadzili fizyczną symulację wejścia. Lufcik jest na tyle wąski, że uwzględniając strukturę układu kostnego (szerokość obojczyków), zdesperowany sprawca musiał odznaczać się niespotykanie niską zawartością tkanki tłuszczowej i jego waga absolutnie nie mogła przekraczać krytycznej bariery 86 kilogramów, w przeciwnym razie uwiązłby w ramie na śmierć.',
-      'Znaleziony dokument operacyjny: Pod oknem sprawca upuścił skrupulatnie prowadzony dziennik kalorii i plan treningowy. Odręczne, nerwowe notatki na marginesach dowodziły, że właściciel dziennika narzucił sobie wojskowy wręcz rygor w jednym, fanatycznym celu: bezwzględnym zejściu z wysokiej masy 98 kg na precyzyjnie ustalone i utrzymane 85 kg.',
-      'Zabezpieczenie trasy węchowej: Psy tropiące natychmiast wyczuły w zamkniętym, dusznym pokoju z sejfem nienaturalnie ostre stężenie syntetycznego zapachu fermentującego potu, wymieszanego z silnie owocową odżywką na masę białkową.'
+      'Pomiary fizyczne wejścia: Eksperci techniczni przeprowadzili symulację gabarytową – okno, przez które z gracją wślizgnął się sprawca, było niezwykle ciasne i wąskie. Oszacowano, na podstawie układu kości barkowych, że zdesperowany włamywacz musiał być szczupły, sprawny i nie mógł ważyć ani grama więcej niż 86 kg, bo zaklinowałby się w ramie na amen.',
+      'Porzucony dokument: Obok rozsypanej na posadzce ziemi z butów, technicy policyjni podnieśli bardzo precyzyjnie rozpisany plan treningowo-dietetyczny z licznikiem kilokalorii. Z odręcznych notatek na marginesach wynikało czarno na białym, że właściciel rozpiski poddał się w ostatnich miesiącach morderczemu wyzwaniu – za cel postawił sobie zejście z wysokiej wagi 98 kg na wymarzone, odtłuszczone 85 kg.',
+      'Bodziec zapachowy w pokoju: Pierwsi funkcjonariusze interwencyjni raportowali w protokole, że w zamkniętym, dusznym pokoju z sejfem zamiast zapachu morskiej bryzy długo unosił się niezwykle intensywny, chemiczny aromat potu zmieszanego z syntetyczną, owocową odżywką białkową.'
     ],
-    hint: 'Zwykły, chudy kieszonkowiec nie potrzebuje dzienników kalorii i ostrej redukcji wagi, bo z natury jest niewielki. Z kolei otyły inwestor fizycznie by się udusił we framudze okna. Poszukuj osoby, u której nieludzki upór, drakońska dieta i błyskawiczne spalenie ponad 10 kilogramów wagi zbiegły się w czasie ze zbrodnią.',
-    labItem: 'Gęsta kropla zaschniętej ludzkiej wydzieliny potowej, zeskrobana sterylnym wacikiem prosto z ostrej krawędzi plastikowej ramy lufcika.',
+    hint: 'Zwykły chudy włamywacz nie gubi planów treningowych. Z kolei otyły inwestor fizycznie by się udusił we framudze okna. Poszukaj osoby, u której upór i drakońska redukcja ogromnej wagi zbiegły się w czasie, pozwalając na wykonanie tak brawurowego fizycznie numeru.',
+    labItem: 'Kropla gęstego, zaschniętego potu zabezpieczona na plastikowej ramie ciasnego lufcika okiennego.',
     labCost: 300,
     labResult: 'Częstotliwość analizy spektrometrycznej oraz chromatografia cieczowa (HPLC) bezlitośnie udowodniły, że kwas mlekowy w wydzielinie potowej zmieszany był z gigantycznym stężeniem kreatyny i ciał ketonowych – markerów biologicznych występujących wyłącznie u kulturystów znajdujących się w stanie długotrwałej, rygorystycznej redukcji tkanki tłuszczowej.',
     suspects: [
-      { name: 'Krystian (Drobny Złodziejaszek)', motive: 'Seryjny i bezmyślny włamywacz z wielokrotnymi wyrokami. Posiada wagę zaledwie 70 kg, z natury ektomorfik, który w swoim życiu nie przekroczył progu profesjonalnej siłowni.' },
+      { name: 'Krystian (Drobny Złodziejaszek)', motive: 'Seryjny, lokalny włamywacz z wielokrotnymi wyrokami. Waży zaledwie 70 kg, z natury ektomorfik, który w swoim życiu nie przekroczył progu profesjonalnej siłowni.' },
       { name: 'Konkurencyjny Inwestor', motive: 'Zależało mu w pełni strategicznie na zdobyciu tajnego wglądu do rzutów i akt własności pobliskich gruntów. Mężczyzna jest jednak klinicznie otyły i waży blisko 120 kg przy rozmiarze ubrań XXL.' },
-      { name: 'Krzysztof (Zmotywowany Bywalec Siłowni)', motive: 'Z niewyjaśnionym uporem wprowadził w połowie listopada brutalną dietę, skutecznie i szybko zbijając wagę z 98 kg do 85 kg. Według wywiadów, bardzo personalnie zależało mu na papierach gruntowych trzymanych w tym konkretnie domku.' },
+      { name: 'Krzysztof (Zmotywowany Bywalec Siłowni)', motive: 'Niesamowicie zdeterminowany na swój cel. Od połowy listopada wprowadził brutalną dietę i schudł z masy 98 kg na stabilne 85 kg. Miał silny prywatny motyw do sprawdzenia papierów gruntowych w tych domkach.' },
       { name: 'Samotny Plażowicz', motive: 'Notorycznie i podejrzanie kręcił się wokół opuszczonych posesji po zmroku, argumentując policji, że testuje nowy model wykrywacza metali.' },
       { name: 'Lokalny Stróż Nocny', motive: 'Zarabia najniższą krajową i tonie w niespłaconych pożyczkach z tzw. parabanków. Jako szef lokalnej agencji ochrony dysponuje legalnie pękiem kluczy-masterów otwierających każde frontowe drzwi w ośrodku.' }
     ],
@@ -185,13 +185,13 @@ const DEFAULT_CASES = [
     labCost: 300,
     labResult: 'Identyfikacja z katalogami części OEM oraz oficjalna ekspertyza serwisu autoryzowanego potwierdzają na 100%, że część nie posiada homologacji Lexusa. To rzadki komponent montowany seryjnie wokół kolektora w amerykańskich konstrukcjach Forda Mavericka (roczniki 2001-2004). Pęknięcie i poluzowanie tej konkretnej osłony zaworu wywołuje wysoce powtarzalny akustyczny rezonans wydechu występujący zawsze i wyłącznie w paśmie 1400 do 2300 obrotów na minutę (RPM).',
     suspects: [
-      { name: 'Kierowca Lexusa (Kamil)', motive: 'Cyniczny przedsiębiorca oszukujący na vacie, który wpadł w panikę po nocach próbując zniszczyć dowody księgowe przed poranną kontrolą Urzędu Skarbowego Jeżyce.' },
+      { name: 'Kierowca Lexusa (Kamil)', motive: 'Spanikował i uciekał po nocach, by ukryć rzekome oszustwa podatkowe przed planowaną na rano skrupulatną kontrolą Urzędu Skarbowego Jeżyce.' },
       { name: 'Agresywny Radny Osiedlowy', motive: 'Zablokowano mu ogromną dotację na budowę kontrowersyjnych zwężeń jezdni i ławek. Formalnie nie posiada prawa jazdy, a w nocy jeździ profesjonalną kolarzówką szosową.' },
       { name: 'Właściciel Mavericka (Krzysztof)', motive: 'Zdesperowany narzeczony, którego bezczelnie i niesprawiedliwie pozbawiono marzeń, gdy zmarły urzędnik własnoręcznym podpisem cofnął jego wieloletni wniosek o przydział mieszkania w nowoczesnym budynku TBS.' },
       { name: 'Deweloper z Podolan', motive: 'Multimilioner uwikłany w patologiczne spory o nielegalnie budowane wieżowce w strefach chronionych. Na wszystkie spotkania i imprezy lata komercyjnie wynajmowanym helikopterem z wynajętym prywatnym pilotem.' },
       { name: 'Przestraszony Przechodzień', motive: 'Osoba w kryzysie bezdomności, znaleziona pijaną śpiącą w krzakach vis-a-vis urzędu skarbowego. Skrajnie niefortunny zbieg okoliczności.' }
     ],
-    correctSuspectIndex: 2, // Właściciel Mavericka
+    correctSuspectIndex: 2, // Właściciel Mavericka (Krzysztof)
     evidenceList: [
       'Statystyki z kalkulatora spalania pokładowego hybrydowego Lexusa dyskwalifikujące jego gwałtowną, brawurową ewakuację spod gmachu.',
       'Fizyczne powiązanie odrzuconych wniosków o TBS i motywu zemsty ze znalezionym przy zwłokach pękniętym, głośno rezonującym osprzętem z amerykańskiego V6.',
@@ -210,27 +210,27 @@ const DEFAULT_CASES = [
       'Krytyczna awaria sprzętowa: Logi diagnostyczne układu zasilania Tristar raportują, że z powodu zużycia komórek pamięci NAND smartfon wpadł w przerażający cykl nieskończonego restartowania – znany potocznie na forach jako "bootloop". Na ekranie wyświetla się jedynie białe logo Apple, które gaśnie po kilkunastu sekundach i proces rusza od nowa, nie dając absolutnie żadnego dostępu do systemu plików czy procesora.',
       'Kapitulacja certyfikowanych inżynierów: Standardowe procedury Apple używane przez policję (program Finder na macOS) zmuszają takie uceglone urządzenia do przejścia w tryb serwisowy Recovery/DFU i wymuszają tzw. twardy Restore. Skutkuje to całkowitym i nieodwracalnym bit po bicie zniszczeniem wszystkich kluczowych danych użytkowych. Sprawa byłaby zamknięta i wrzucona do szafy, gdyby nie fakt, że ktoś ostatecznie po cichu ominął serwery uwierzytelniające z Cupertino, podbijając paczki instalacyjne, wykonując wybitnie niebezpieczną instrukcję wgrania softu z dyrektywą zachowania prywatnych danych tzw. "Retain User Data". Odzyskał tym samym klucze RSA, ukradł zdjęcia, wyczyścił rachunki z gotówki po czym zaszył urządzenie w ścianie.'
     ],
-    hint: 'Zastosuj profilowanie psychologiczne. Profesjonalni, obrzydliwie bogaci hakerzy z Darknetu operują wyłącznie na sprzęcie za dziesiątki tysięcy dolarów omijanym światłowodami i kategorycznie brzydzą się mechanicznym diagnozowaniem i reanimacją sześcioletnich układów za pomocą podejrzanych, chińskich skryptów udostępnianych na darmowych licencjach. Ktoś inny, hobbysta, małego formatu wielki entuzjasta z poznańskiego osiedla, siedzący wieczorami nad "blaszakiem" z systemem Windows (PC), z żelaznym wręcz uporem analizował jak oszukać weryfikację SHSH używając pakietu narzędzi diagnostycznych 3uTools do prywatnego wskrzeszania zablokowanego jabłka.',
+    hint: 'Żaden profesjonalny, szanujący się szef grupy hackerskiej w garniturze za 20 tysięcy nie będzie marnował cennego czasu i umiejętności na wskrzeszanie leciwego, kapryśnego iPhone 7, używając skompilowanych po chińsku darmowych narzędzi. Zwykły, zestresowany złodziej również potrafi co najwyżej odsprzedać sprzęt na tzw. "części i zbitą szybkę". Gdzieś w Wielkopolsce (np. w Poznaniu) żyje prywatny hobbysta i entuzjasta, który z potężnego uporu samodzielnie diagnozował ten konkretnie model na tym systemie bez wymazywania z niego zdjęć (Retain Data), opanowując usterkę przy pomocy kombajnu oprogramowania zwanego 3uTools zainstalowanego na stacjonarnym domowym 'Blaszaku' (PC Windows).',
     labItem: 'Klon binarny na poziomie sektorów ze skonfiskowanego, potężnego twardego dysku talerzowego (HDD 2TB) wydobytego ze stacjonarnego komputera podejrzanego "słupa" w bloku z wielkiej płyty, opartego o system operacyjny Microsoft Windows.',
     labCost: 300,
-    labResult: 'Cicha kooperacja agentów Europolu i architektów bezpieczeństwa oprogramowania w Dolinie Krzemowej pozwoliła na zdekodowanie usuniętych plików NTFS. Wykazała z bezlitosną matematyczną precyzją, że rozkazy powłoki wykonawczej, które przepchnęły podpisany plik IPSW poza radarem oficjalnych serwerów Apple w trybie odzyskiwania awaryjnego z zachowaniem danych operacyjnych, wygenerowane zostały przez logi chińskiego narzędzia 3uTools. Ścieżka katalogu zapisu dziennika brzmiała w systemie: "C:/Users/Krzysztof/AppData/Local/...". Ominięcie zabezpieczeń sprzętowych układu A10 Fusion nastąpiło bezpośrednio z tego środowiska systemowego.',
+    labResult: 'Cicha weryfikacja sum kontrolnych oprogramowania diagnostycznego przez agentów Interpolu w dolinie krzemowej i samej siedzibie Cupertino bezlitośnie wskazuje prawdę: krytyczne pakiety dekompresji (tzw. shsh blobs i pliki IPSW podpisane przez serwery) oraz logi wgrania systemu operacyjnego za pośrednictwem "Flash & JB" omijając procedurę awaryjną Apple, pochodzą fizycznie z pliku dziennika narzędzia 3uTools zapisywanego z uporem maniaka pod konkretną i unikatową cywilną ścieżką w systemie Windows: "C:/Users/Krzysztof/AppData/...". Ominięcie zabezpieczeń sprzętowych układu A10 Fusion nastąpiło bezpośrednio z tego środowiska systemowego.',
     suspects: [
-      { name: 'Krzysztof z Poznania', motive: 'Cichy informatyk-pasjonat pracujący po godzinach dla czystej satysfakcji. Chwalił się kiedyś bliskim na zamkniętych czatach, że po długich zarwanych nocach wygrał heroiczną bitwę z bootloopem we wrednym, zablokowanym sprzętowo iPhonie 7 na archaicznym oprogramowaniu iOS 15.8.8 i przywrócił do życia usunięte pliki. Posiada kluczową praktykę z niszowym programem instalacyjnym 3uTools pracującym w architekturze Windowsa.' },
-      { name: 'Szef Szajki Hakerów z DarkWebu', motive: 'Niewiarygodnie zamożny organizator zbrodni wschodnich, dysponujący nielimitowanym budżetem. Nienawidzi kompromisów technicznych, otacza się potrójnie szyfrowanymi flagowcami takimi jak iPhone 15 Pro Max oraz bezpiecznym systemem Tails OS. Gardzi uceglonym, brudnym sprzętem wyciąganym z magazynów dowodowych.' },
-      { name: 'Lokalny Cinkciarz (Paser Elektroniki)', motive: 'Złapany podczas nocnego załadunku skrzyń. Skupuje telefony "na części" i omija blokady iCloud w kradzionych aparatach, jednak jego wiedza ogranicza się do klikania myszką, a zapytany na przesłuchaniu o środowiska programistyczne i systemy plików nie potrafił poprawnie włączyć ekranu diagnostycznego w trybie terminala.' },
-      { name: 'Cyniczny Pracownik Autoryzowanego Serwisu', motive: 'W pracy na co dzień posiada fizyczny dostęp do potężnych, fabrycznych maszyn odtwarzających Apple GSX. Wyniośle jednak odmawiał jakiejkolwiek próby ocalenia danych klientom na infolinii tłumacząc, że w sprzęcie sześcioletnim "kodeki audio, układ baseband i flash NAND ulegają degradacji chemicznej, dlatego trzeba niezwłocznie wziąć nowy telefon w leasing", kategorycznie ucierając ręce od napraw i ryzyka utraty gwarancji serwisowej.' },
+      { name: 'Krzysztof z Poznania', motive: 'Prywatny pasjonat, ukryty hobbysta-informatyk. Chwalił się kiedyś bliskim na zamkniętych czatach, że po długich zarwanych nocach wygrał heroiczną bitwę z bootloopem we wrednym, zablokowanym sprzętowo iPhonie 7 na archaicznym oprogramowaniu iOS 15.8.8 i przywrócił do życia usunięte pliki. Genialnie oszukał procedury odtwarzania Apple na starym Windowsie przy pomocy nieoficjalnego narzędzia 3uTools.' },
+      { name: 'Szef Szajki Hakerów i Przestępczości Zorganizowanej', motive: 'Niewiarygodnie zamożny i bezlitosny. Nienawidzi wolnych technologii. Zawodowo otacza się wyłącznie opłacanymi informatykami używającymi wyłącznie najnowszego, opancerzonego iPhone 15 Pro Max z potrójnym szyfrowaniem, z obrzydzeniem nie dotykając starego, uceglonego złomu wyciągniętego komuś z brudnej kieszeni spod ziemi.' },
+      { name: 'Lokalny Cinkciarz (Paser Elektroniki)', motive: 'Złapany podczas nocnego załadunku skrzyń. Skupuje za bezcen kradzione od lombardów i pijaczków zablokowane z iCloud telefony, ale z racji braku elementarnej wiedzy, nie potrafi ich nawet samoczynnie naładować i włączyć do trybu początkowego.' },
+      { name: 'Cyniczny Pracownik Autoryzowanego Serwisu', motive: 'Miał dostęp do drogich maszyn, jednak odmawiał jakiejkolwiek próby naprawy i diagnostyki klientom, wyniośle tłumacząc, że w iPhone 7 "płyta główna, kodek i pamięć NAND już dawno zepsuły się na twardo" i należy u nich kupić nowy sprzęt na raty, bezwzględnie zbywając desperatów potrzebujących danych.' },
       { name: 'Zwykły Szary Użytkownik Kawiarni', motive: 'Zupełnie niezwiązany z technologią cywil. Tłumaczył łzawiąc na komendzie, że jego udział w kradzieży plików wynika jedynie z tego, że dziesięć razy błędnie wpisał hasło do swojego chmurowego notesu iCloud, doprowadzając do zablokowania usług, nie mając najmniejszego fizycznego wpływu na środowisko uruchomieniowe układów scalonych telefonu.' }
     ],
     correctSuspectIndex: 0, // Krzysztof z Poznania
     evidenceList: [
       'Stenogramy z podsłuchów udowadniające kategoryczny brak inżynieryjnego pojęcia o układach pamięci operacyjnej u osiedlowego pasera sprzętu z lombardu.',
-      'Oficjalna, zdeponowana w archiwum pisemna odmowa napraw płyt głównych obniżających marżę przez certyfikowany serwis gwarancyjny na sprzęt przeterminowany.',
+      'Oficjalna, zdeponowana w archiwum pisemna odmowa jakiejkolwiek ryzykownej autoryzowanej naprawy i wgrywania softu obniżającego wartość przez pracownika drogiego serwisu.',
       'Potwierdzone logami serwerów bezpieczeństwa przypadkowe zawieszenie konta cywilnego AppleID, bez fizycznej możliwości ingerowania z zewnątrz w środowisko NAND.',
       'Raporty jednostek antyterrorystycznych wskazujące na ekskluzywne i wyłącznie nowe terminale operacyjne, zarekwirowane w penthousie bogatego zarządcy grupy przestępczej z pominięciem jakiegokolwiek przestarzałego sprzętu.',
       'Miażdżące i wygenerowane na twardo metadane programu naprawczego 3uTools, wpychające firmware iOS bez formata, bezspornie zagnieżdżone w lokalnym profilu użytkownika "C:/Users/Krzysztof" na skonfiskowanym blaszaku z Windowsem.'
     ],
     correctEvidenceIndex: 4,
-    solvedMessage: 'ZJAWISKOWO! Wykazałaś się analitycznym zmysłem dedukcji daleko wykraczającym poza standardy śledcze KGP! Rozwiązałaś hermetycznie zamkniętą, czerwoną sprawę z najbardziej elitarnego szczebla Archiwum X, o którą rozbiły się całe sztaby cyberinżynierów w garniturach! Logi z instalacji darmowego oprogramowania flashującego, pozostawione na prywatnym dysku komputera w podkatalogu z precyzyjnie przypisaną nazwą systemową "C:/Users/Krzysztof", stanowiły najpoważniejszy, bezsprzeczny i absolutnie niemożliwy do ręcznego sfałszowania cyfrowy dowód winy. Sukces Krzysztofa w ocaleniu zdjęć i pokonaniu wrednego bootloopa, którym tak się szczycił przed bliskimi, okazał się jednocześnie perfekcyjnym cyfrowym wyrokiem obciążającym jego alibi ponad wszelką, uzasadnioną wątpliwość. Od dzisiaj uchodzisz za absolutną legendę wydziału dowodów niemożliwych. Gratulacje Pani Inspektor.'
+    solvedMessage: 'NIEPRAWDOPODOBNE! Wykazałaś się analitycznym zmysłem dedukcji daleko wykraczającym poza standardy śledcze KGP! Rozwiązałaś hermetycznie zamkniętą, czerwoną sprawę z najbardziej elitarnego szczebla Archiwum X, o którą rozbiły się całe sztaby cyberinżynierów w garniturach! Logi z instalacji darmowego oprogramowania flashującego, pozostawione na prywatnym dysku komputera w podkatalogu z precyzyjnie przypisaną nazwą systemową "C:/Users/Krzysztof", stanowiły najpoważniejszy, bezsprzeczny i absolutnie niemożliwy do ręcznego sfałszowania cyfrowy dowód winy. Sukces Krzysztofa w ocaleniu zdjęć i pokonaniu wrednego bootloopa, którym tak się szczycił przed bliskimi, okazał się jednocześnie perfekcyjnym cyfrowym wyrokiem obciążającym jego alibi ponad wszelką, uzasadnioną wątpliwość. Od dzisiaj uchodzisz za absolutną legendę wydziału dowodów niemożliwych. Gratulacje Pani Inspektor.'
   }
 ];
 
@@ -400,7 +400,7 @@ export default function CrimeMysteries() {
       const suspects = [
         { name: adminForm.s0Name, motive: adminForm.s0Motive },
         { name: adminForm.s1Name, motive: adminForm.s1Motive },
-        { name: adminForm.s2Name, motive: adminForm.s2Motive },
+        { name adminForm.s2Name, motive: adminForm.s2Motive },
         { name: adminForm.s3Name, motive: adminForm.s3Motive },
         { name: adminForm.s4Name, motive: adminForm.s4Motive }
       ];
@@ -547,7 +547,7 @@ export default function CrimeMysteries() {
         <div className="bg-black/60 backdrop-blur-md p-8 rounded-3xl w-full max-w-sm border border-slate-600 text-center shadow-2xl z-10">
           <h2 className="text-3xl font-black text-slate-200 mb-2 uppercase tracking-widest" style={{ fontFamily: 'Georgia, serif' }}>Wydział Śledczy</h2>
           <p className="text-slate-400 text-xs mb-6 uppercase tracking-widest leading-relaxed">System zintegrowany. Podaj identyfikator operacyjny oraz tajne hasło dostępowe.</p>
-          <input type="text" value={usernameInput} onChange={e => setUsernameInput(e.target.value)} className="w-full bg-slate-800/50 border border-slate-600 text-white rounded-xl p-3 mb-4 text-center font-mono" placeholder="Identyfikator (Nick)" />
+          <input type="text" value={usernameInput} onChange={e => setUsernameInput(e.target.value)} className="w-full bg-slate-800/50 border border-slate-600 text-white rounded-xl p-3 mb-4 text-center font-mono" placeholder="Identyfikator (Nick z Kasyna)" />
           <input type="password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="w-full bg-slate-800/50 border border-slate-600 text-white rounded-xl p-3 mb-6 text-center font-mono" placeholder="Hasło autoryzacyjne" />
           {authError && <p className="text-red-400 text-sm mb-4 font-bold p-2 bg-red-900/40 rounded border border-red-800">{authError}</p>}
           <div className="flex gap-4">
@@ -572,17 +572,14 @@ export default function CrimeMysteries() {
           <Link to="/" className="text-slate-400 hover:text-white transition-colors font-bold uppercase tracking-widest text-xs flex items-center gap-2">
             <span className="text-xl">←</span> Główna Centrala
           </Link>
-          <div className="flex items-center gap-4 md:gap-8">
-            <div className="hidden md:flex flex-col items-end">
-              <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Aktualna Ranga Operacyjna ({solvedCases.length} Zamkniętych Akt)</span>
-              <span className="text-sm font-black text-amber-500 uppercase tracking-wider">{policeRankName}</span>
+          <div className="flex flex-col items-end">
+            <span className="text-[9px] uppercase tracking-widest text-slate-500 font-bold mb-1">Fundusze Operacyjne</span>
+            <div className="bg-slate-800 px-3 md:px-4 py-1 rounded-full flex items-center gap-2 border border-slate-700 shadow-inner">
+              <span>💼</span><span className={`text-base md:text-lg font-black ${balance < 0 ? 'text-red-500' : 'text-emerald-500'}`}>{balance} zł</span>
             </div>
-            <div className="flex flex-col items-end">
-              <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Fundusze Operacyjne Śledztwa</span>
-              <div className="bg-slate-800 px-4 py-1 rounded-full flex items-center gap-2 border border-slate-700 shadow-inner">
-                <span>💼</span><span className={`text-lg font-black ${balance < 0 ? 'text-red-500' : 'text-emerald-500'}`}>{balance} zł</span>
-              </div>
-            </div>
+            <span className="text-[9px] uppercase tracking-widest text-amber-500 font-bold mt-1.5 text-right">
+              {policeRankName} ({solvedCases.length} Rozw.)
+            </span>
           </div>
         </div>
 
@@ -793,7 +790,7 @@ export default function CrimeMysteries() {
 
                 <div className="flex gap-4">
                   <button onClick={() => {setArrestTarget(null); setSelectedEvidence('');}} className="flex-1 bg-slate-500 hover:bg-slate-600 text-white font-bold py-4 uppercase text-[10px] tracking-widest shadow-md transition-colors border border-slate-600">Odmów Podpisu, Wycofaj się po cichu do biurka i analizuj akta od nowa w bezpiecznym świetle dowodów</button>
-                  <button onClick={confirmArrest} className="flex-1 bg-red-700 hover:bg-red-800 text-white font-black py-4 uppercase text-[11px] tracking-widest shadow-2xl transition-transform hover:scale-[1.02] border-2 border-red-900">Zaryzykuj Karierą, Złóż Podpisany i Niezaprzeczalnie Prawidłowy Wniosek Sądowy Do Instancji Wyższej Bez Możliwości Odwołania</button>
+                  <button onClick={confirmArrest} className="flex-[2] bg-red-700 hover:bg-red-800 text-white font-black py-4 uppercase text-[11px] tracking-widest shadow-2xl transition-transform hover:scale-[1.02] border-2 border-red-900">Zaryzykuj Karierą, Złóż Podpisany i Niezaprzeczalnie Prawidłowy Wniosek Sądowy Do Instancji Wyższej Bez Możliwości Odwołania</button>
                 </div>
              </div>
           </div>
