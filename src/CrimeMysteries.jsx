@@ -273,10 +273,10 @@ export default function CrimeMysteries() {
   const [selectedEvidence, setSelectedEvidence] = useState(''); 
   const [caseStatus, setCaseStatus] = useState('open'); 
   const [showConfetti, setShowConfetti] = useState(false);
+  const [caseToReopen, setCaseToReopen] = useState(null); // MODAL: Wznów Śledztwo
 
   // --- BAZA DANYCH USERA I SPRAW CUSTOMOWYCH ---
   useEffect(() => {
-    // Pobieranie spraw customowych z Firestore
     const unsubCases = onSnapshot(collection(db, 'crime_cases'), (snap) => {
       const arr = [];
       snap.forEach(doc => arr.push({ id: doc.id, ...doc.data() }));
@@ -329,13 +329,29 @@ export default function CrimeMysteries() {
     }
   };
 
+  // --- LOGIKA WZNOWIENIA ZIMNEJ SPRAWY (ŁAPÓWKA -500 ZŁ) ---
+  const confirmReopen = async () => {
+    if (balance < 500) {
+      alert("Odmawiają współpracy. Brakuje środków na łapówkę operacyjną (-500 zł)!");
+      return;
+    }
+    const newBalance = balance - 500;
+    const newFailed = failedCases.filter(id => id !== caseToReopen.id);
+    
+    const uRef = doc(db, 'casino_users', currentUser);
+    await updateDoc(uRef, { balance: newBalance, failedCases: newFailed });
+    
+    setBalance(newBalance); 
+    setFailedCases(newFailed);
+    setCaseToReopen(null);
+    alert(`Sukces. Przekazano fundusze pod stołem. Akta referencyjne ${caseToReopen.id.toUpperCase()} zostały oficjalnie i po cichu wykreślone z archiwum Zimnych Spraw. Możesz podjąć śledztwo na nowo.`);
+  };
+
   // --- LOGIKA NAKAZU ARESZTOWANIA (1 SZANSA) ---
   const confirmArrest = async () => {
     if (!arrestTarget || selectedEvidence === '') return alert("Uchybienie formalne: Musisz wybrać powiązany dowód z listy operacyjnej, by złożyć uzasadniony wniosek do prokuratora!");
     
     const uRef = doc(db, 'casino_users', currentUser);
-    
-    // Weryfikacja: podejrzany ORAZ dowód muszą być poprawne by wygrać
     const isSuspectCorrect = arrestTarget.index === selectedCase.correctSuspectIndex;
     const isEvidenceCorrect = parseInt(selectedEvidence) === selectedCase.correctEvidenceIndex;
 
@@ -352,7 +368,6 @@ export default function CrimeMysteries() {
       setBalance(newBalance); setSolvedCases(newSolvedCases);
       setArrestTarget(null);
     } else {
-      // KARA -200 ZŁ ORAZ ZIMNA SPRAWA
       const penalty = 200;
       const newBalance = balance - penalty;
       const newFailedCases = [...failedCases, selectedCase.id];
@@ -427,7 +442,6 @@ export default function CrimeMysteries() {
       await addDoc(collection(db, 'crime_cases'), newCase);
       alert('Nowa sprawa pomyślnie zdeponowana w archiwum bazy danych Firebase!');
       
-      // Reset podstawowych pól formularza
       setAdminForm({...adminForm, title: '', intro: '', clues: '', evidenceList: '', solvedMessage: '', labResult: ''});
     } catch(err) {
       alert('Wystąpił krytyczny błąd wdrożeniowy przy próbie autoryzacji do Firestore: ' + err.message);
@@ -598,7 +612,7 @@ export default function CrimeMysteries() {
             return (
               <div key={c.id || loopIdx} className={`relative p-5 rounded-xl border-2 transition-all duration-300 flex flex-col justify-between ${
                 isLocked ? 'bg-slate-900/80 border-slate-800 opacity-60 grayscale' :
-                isFailed ? 'bg-red-950/30 border-red-900/60 opacity-60' :
+                isFailed ? 'bg-red-950/30 border-red-900/60 opacity-80' :
                 isSolved ? 'bg-slate-900/50 border-emerald-900/50 opacity-80' : 
                 isXFiles ? 'bg-red-950/20 border-red-900 hover:border-red-500 shadow-[0_0_15px_rgba(220,38,38,0.2)]' :
                 'bg-slate-800 border-slate-600 hover:border-red-500 hover:shadow-[0_0_20px_rgba(220,38,38,0.15)] transform hover:-translate-y-1'
@@ -612,7 +626,6 @@ export default function CrimeMysteries() {
                 </div>}
 
                 {isSolved && <div className="absolute top-4 right-4 text-emerald-500 font-black uppercase text-2xl opacity-20 rotate-12 border-4 border-emerald-500 p-1 pointer-events-none z-10">ZAMKNIĘTA</div>}
-                {isFailed && <div className="absolute top-4 right-2 text-red-600 font-black uppercase text-xl opacity-30 -rotate-12 border-4 border-red-600 p-1 pointer-events-none z-10">NIEROZWIĄZANA</div>}
                 
                 <div>
                   <div className="flex justify-between items-start mb-4 relative z-10">
@@ -622,27 +635,55 @@ export default function CrimeMysteries() {
                     <div className="text-emerald-400 font-bold text-sm bg-emerald-950/50 px-3 py-1 rounded-full border border-emerald-800/50 shadow-inner">Premia: +{c.reward} zł</div>
                   </div>
                   
-                  <h3 className={`text-xl font-black mb-2 leading-tight ${isSolved ? 'text-slate-500' : isFailed ? 'text-red-900' : isXFiles ? 'text-red-500' : 'text-slate-200'}`} style={{ fontFamily: 'Georgia, serif', minHeight: '60px' }}>{c.title}</h3>
+                  <h3 className={`text-xl font-black mb-2 leading-tight ${isSolved ? 'text-slate-500' : isFailed ? 'text-red-600' : isXFiles ? 'text-red-500' : 'text-slate-200'}`} style={{ fontFamily: 'Georgia, serif', minHeight: '60px' }}>{c.title}</h3>
                   <p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mb-6">{c.type} • Stopień Zagrożenia: <span className={c.difficulty === 'Niemożliwa' ? 'text-purple-500' : c.difficulty === 'Ekspert' ? 'text-red-400' : c.difficulty === 'Trudna' || c.difficulty === 'Wysoka' ? 'text-amber-400' : 'text-emerald-400'}>{c.difficulty}</span></p>
                 </div>
                 
                 <button 
-                  onClick={() => !isLocked && !isFailed && setSelectedCase(c)}
-                  disabled={isLocked || isFailed}
+                  onClick={() => {
+                    if (isLocked) return;
+                    if (isFailed) setCaseToReopen(c);
+                    else setSelectedCase(c);
+                  }}
+                  disabled={isLocked}
                   className={`w-full py-3 rounded-lg font-bold uppercase tracking-widest text-xs transition-all mt-auto z-10 ${
                     isLocked ? 'bg-slate-800 text-slate-600 border border-slate-700 cursor-not-allowed' :
-                    isFailed ? 'bg-red-950 text-red-900 border border-red-900 cursor-not-allowed' :
+                    isFailed ? 'bg-red-900 hover:bg-red-800 text-white shadow-[0_0_15px_rgba(220,38,38,0.5)] border border-red-500' :
                     isSolved ? 'bg-slate-800 text-slate-500 border border-slate-700 hover:bg-slate-700' : 
                     isXFiles ? 'bg-red-600 hover:bg-red-500 text-white shadow-[0_0_15px_rgba(220,38,38,0.5)] border border-red-400' :
                     'bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700 text-white shadow-lg border border-slate-500'
                   }`}
                 >
-                  {isLocked ? 'Brak Autoryzacji Zabezpieczeń' : isFailed ? 'Zimna Sprawa (Archiwum Niesprawiedliwych)' : isSolved ? 'Przejrzyj Raport Sądowy' : 'Otwórz Dokumentację Akt'}
+                  {isLocked ? 'Brak Autoryzacji Zabezpieczeń' : isFailed ? 'Wznów Śledztwo (-500 zł)' : isSolved ? 'Przejrzyj Raport Sądowy' : 'Otwórz Dokumentację Akt'}
                 </button>
               </div>
             );
           })}
         </div>
+
+        {/* MODAL WZNOWIENIA ZIMNEJ SPRAWY */}
+        {caseToReopen && (
+          <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-md">
+             <div className="bg-slate-200 border-4 border-slate-800 p-8 max-w-lg w-full rounded shadow-2xl relative">
+                <div className="absolute top-0 left-0 w-full h-3 bg-red-700 shadow-md"></div>
+                <h3 className="font-black text-3xl uppercase text-center mb-4 mt-2" style={{ fontFamily: 'Georgia, serif' }}>Wznowienie Zimnej Sprawy</h3>
+                <p className="text-center font-mono text-[13px] mb-6 border-b-2 border-slate-400 pb-6 leading-relaxed font-bold text-slate-800">
+                  Akta operacyjne <strong className="text-red-700">{caseToReopen.title}</strong> spoczywają głęboko na dnie archiwum z powodu Twojego wcześniejszego, katastrofalnego błędu w sądzie.<br/><br/>
+                  Możesz po cichu przekupić skorumpowanego prokuratora okręgowego i odzyskać pełen dostęp do materiałów dowodowych, aby naprawić swój błąd.
+                </p>
+                
+                <div className="bg-red-100 border-2 border-red-400 p-5 mb-8 text-[11px] text-red-900 font-bold text-justify leading-relaxed shadow-sm">
+                  ⚠️ OSTRZEŻENIE DLA DETEKTYWA: Koszt wręczenia łapówki i wykreślenia sygnatury z archiwum wynosi rygorystycznie <span className="font-black text-red-700 text-sm">500 zł</span> w gotówce. Kwota zostanie bezzwrotnie i natychmiastowo potrącona z Twojego budżetu operacyjnego pod stołem. Po dokonaniu wpłaty, uzyskasz powtórną, pojedynczą szansę na wytypowanie sprawcy w systemie.
+                </div>
+
+                <div className="flex gap-4">
+                  <button onClick={() => setCaseToReopen(null)} className="flex-1 bg-slate-500 hover:bg-slate-600 text-white font-bold py-4 uppercase text-[10px] tracking-widest shadow-md transition-colors border border-slate-600">Zrezygnuj z Ryzyka</button>
+                  <button onClick={confirmReopen} className="flex-1 bg-red-700 hover:bg-red-800 text-white font-black py-4 uppercase text-[11px] tracking-widest shadow-2xl transition-transform hover:scale-[1.02] border-2 border-red-900">Wręcz Łapówkę (-500 zł)</button>
+                </div>
+             </div>
+          </div>
+        )}
+
       </div>
     );
   }
