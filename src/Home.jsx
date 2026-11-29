@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Snowfall from 'react-snowfall';
 
 const formatYears = (y) => {
@@ -17,7 +17,38 @@ const formatDays = (d) => {
   return 'dni';
 };
 
+// Porozrzucane numery, jak w prawdziwym kalendarzu adwentowym
+const ADVENT_SCATTER = [
+  13, 2,  9,  21, 5,  18,
+  11, 24, 7,  14, 3,  22,
+  16, 8,  1,  20, 10, 17,
+  4,  23, 12, 19, 6,  15
+];
+
+// Generowanie deterministycznego stylu "drzwiczek" na podstawie numeru dnia
+const getDoorStyle = (day) => {
+  const isGold = day === 24;
+  const bgColors = [
+    'from-red-800 to-red-950 border-red-500/60 text-amber-100',
+    'from-emerald-800 to-emerald-950 border-emerald-500/60 text-amber-100',
+    'from-amber-700 to-amber-900 border-amber-500/60 text-amber-100',
+    'from-slate-700 to-slate-900 border-slate-500/60 text-amber-100'
+  ];
+  
+  const bg = isGold 
+    ? 'from-amber-300 to-amber-500 border-amber-200 text-red-950 shadow-[0_0_30px_rgba(251,191,36,0.6)]' 
+    : bgColors[(day * 7) % bgColors.length];
+    
+  const rotates = ['rotate-1', '-rotate-2', 'rotate-2', '-rotate-1', 'rotate-0'];
+  const rot = isGold ? 'rotate-0 scale-105' : rotates[(day * 3) % rotates.length];
+  
+  return { bg, rot, isGold };
+};
+
 export default function Home() {
+  const location = useLocation();
+  const isTestMode = location.pathname.startsWith('/test');
+
   // --- LOGIKA HASŁA ---
   const [isAuthenticated, setIsAuthenticated] = useState(localStorage.getItem('auth_main_2026') === 'true');
   const [password, setPassword] = useState('');
@@ -27,6 +58,10 @@ export default function Home() {
   const [countdownMessage, setCountdownMessage] = useState("Obliczanie czasu...");
   const [allUnlocked, setAllUnlocked] = useState(false);
   const [together, setTogether] = useState({ years: 0, months: 0, days: 0 });
+
+  const now = new Date();
+  const realMonth = now.getMonth();
+  const realDate = now.getDate();
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -132,7 +167,14 @@ export default function Home() {
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-900 via-red-950 to-emerald-950 p-6 md:p-12 flex flex-col items-center justify-center relative overflow-hidden font-sans">
       <Snowfall color="#fde047" snowflakeCount={120} radius={[0.5, 2.5]} speed={[0.5, 1.5]} wind={[-0.5, 0.5]} style={{ opacity: 0.6, zIndex: 0 }} />
       <div className="z-10 flex flex-col items-center w-full max-w-5xl">
-        <h1 className="text-5xl md:text-7xl text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-500 font-extrabold mb-8 text-center drop-shadow-[0_5px_15px_rgba(251,191,36,0.3)] font-serif tracking-tight mt-6">
+        
+        {isTestMode && (
+          <div className="bg-red-500/20 text-red-300 border border-red-500/50 px-6 py-1.5 rounded-full font-bold mb-4 text-sm tracking-widest backdrop-blur-sm shadow-[0_0_15px_rgba(239,68,68,0.4)]">
+            🚀 TRYB TESTOWY
+          </div>
+        )}
+
+        <h1 className="text-5xl md:text-7xl text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-500 font-extrabold mb-8 text-center drop-shadow-[0_5px_15px_rgba(251,191,36,0.3)] font-serif tracking-tight mt-2">
           Świąteczny Kalendarz
         </h1>
         
@@ -150,14 +192,31 @@ export default function Home() {
           )}
         </div>
         
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3 md:gap-5 w-full">
-          {[...Array(24)].map((_, i) => (
-            <Link key={i + 1} to={`/dzien/${i + 1}`} className="group relative bg-gradient-to-br from-emerald-800/80 to-emerald-950/80 backdrop-blur-md hover:from-emerald-600 hover:to-emerald-800 text-amber-400 font-bold aspect-square rounded-2xl flex items-center justify-center text-3xl md:text-4xl transition-all duration-300 transform hover:-translate-y-2 border border-white/10 hover:border-amber-400/50 shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:shadow-[0_8px_30px_rgba(52,211,153,0.3)] font-serif overflow-hidden">
-              <div className="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-              <span className="absolute top-2 right-2 text-xs md:text-sm opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0 text-amber-200">🎁</span>
-              <span className="z-10">{i + 1}</span>
-            </Link>
-          ))}
+        {/* KALENDARZ ADWENTOWY - DRZWICZKI */}
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4 md:gap-5 w-full">
+          {ADVENT_SCATTER.map((day) => {
+            const { bg, rot, isGold } = getDoorStyle(day);
+            const isLocked = !isTestMode && (realMonth < 11 || (realMonth === 11 && realDate < day));
+            const targetUrl = isTestMode ? `/test/dzien/${day}` : `/dzien/${day}`;
+
+            return (
+              <Link 
+                key={day} 
+                to={targetUrl} 
+                className={`group relative bg-gradient-to-br ${bg} ${rot} backdrop-blur-md font-bold aspect-square rounded-2xl flex items-center justify-center text-4xl transition-all duration-300 transform hover:scale-110 hover:z-20 border-2 border-dashed shadow-[0_5px_15px_rgba(0,0,0,0.5)] hover:shadow-2xl overflow-hidden font-serif`}
+              >
+                {/* Tekstura tektury/papieru */}
+                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cardboard-flat.png')] opacity-40 mix-blend-overlay pointer-events-none"></div>
+                
+                {/* Ikonka statusu drzwiczek */}
+                <span className={`absolute top-2 right-2 text-xs md:text-sm opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-0 ${isGold ? 'text-red-950' : 'text-amber-200'}`}>
+                  {isLocked ? '🔒' : '🎁'}
+                </span>
+                
+                <span className="z-10 drop-shadow-lg">{day}</span>
+              </Link>
+            )
+          })}
         </div>
 
         <div className="mt-14 mb-4 bg-black/30 backdrop-blur-xl border border-red-500/30 p-6 md:p-8 rounded-3xl shadow-[0_0_30px_rgba(220,38,38,0.15)] text-center w-full max-w-2xl transition-transform hover:scale-[1.02] duration-300">
@@ -170,15 +229,18 @@ export default function Home() {
           </p>
         </div>
         
-        {/* PRZYCISK PORTFELA */}
+        {/* PRZYCISKI AKCJI */}
         <div className="mt-6 flex flex-col gap-4 items-center w-full">
-          <Link to="/portfel" state={{ isTest: false }} className="w-full max-w-md group bg-gradient-to-r from-emerald-600/30 to-emerald-800/30 hover:from-emerald-500/40 hover:to-emerald-700/40 border border-emerald-500/50 text-emerald-300 px-8 py-4 rounded-full font-bold text-lg tracking-wide transition-all transform hover:scale-105 flex items-center justify-center gap-4 shadow-[0_0_20px_rgba(16,185,129,0.2)] backdrop-blur-md">
+          <Link to={isTestMode ? "/test/portfel" : "/portfel"} state={{ isTest: isTestMode }} className="w-full max-w-md group bg-gradient-to-r from-emerald-600/30 to-emerald-800/30 hover:from-emerald-500/40 hover:to-emerald-700/40 border border-emerald-500/50 text-emerald-300 px-8 py-4 rounded-full font-bold text-lg tracking-wide transition-all transform hover:scale-105 flex items-center justify-center gap-4 shadow-[0_0_20px_rgba(16,185,129,0.2)] backdrop-blur-md">
             <span className="text-2xl group-hover:scale-110 transition-transform">🪪</span> Otwórz Portfel Kuponów
           </Link>
           
-          {/* PRZYCISK GRY Z DODANYM EFEKTEM */}
           <Link to="/gra" className="w-full max-w-md group bg-gradient-to-r from-blue-600/30 to-purple-800/30 hover:from-blue-500/40 hover:to-purple-700/40 border border-blue-500/50 text-blue-300 px-8 py-4 rounded-full font-bold text-lg tracking-wide transition-all transform hover:scale-105 flex items-center justify-center gap-4 shadow-[0_0_20px_rgba(59,130,246,0.2)] backdrop-blur-md">
-            <span className="text-2xl group-hover:scale-110 group-hover:rotate-12 transition-transform">🕹️</span> Zagrajmy w Grę!
+            <span className="text-2xl group-hover:scale-110 group-hover:rotate-12 transition-transform">🕹️</span> Fabryka Mikołaja
+          </Link>
+
+          <Link to="/zdrapki" className="w-full max-w-md group bg-gradient-to-r from-amber-600/30 to-emerald-800/30 hover:from-amber-500/40 hover:to-emerald-700/40 border border-amber-400/50 text-amber-200 px-8 py-4 rounded-full font-bold text-lg tracking-wide transition-all transform hover:scale-105 flex items-center justify-center gap-4 shadow-[0_0_20px_rgba(251,191,36,0.2)] backdrop-blur-md">
+            <span className="text-2xl group-hover:scale-110 transition-transform">🎰</span> Świąteczne Kasyno
           </Link>
         </div>
 
