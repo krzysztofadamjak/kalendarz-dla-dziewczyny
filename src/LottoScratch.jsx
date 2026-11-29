@@ -229,10 +229,8 @@ function RealScratchCanvas({
       className="relative select-none"
       style={{ width: `${width}px`, height: `${height}px`, touchAction: 'none' }}
     >
-      {/* Warstwa wyników pod spodem */}
       <div className="w-full h-full pointer-events-none">{children}</div>
 
-      {/* Warstwa ścieralna na wierzchu */}
       <canvas
         ref={canvasRef}
         onMouseDown={handleMouseDown}
@@ -975,5 +973,4 @@ export default function LottoScratch() {
       )}
     </div>
   );
-}
 }
