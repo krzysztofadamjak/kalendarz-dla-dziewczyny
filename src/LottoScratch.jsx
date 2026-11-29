@@ -9,49 +9,48 @@ import Barcode from 'react-barcode';
 import { db } from './firebase';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-const REAL_FOIL = 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop'; 
-
+// ZAMIAST OBRAZKA UŻYWAMY PEWNYCH KOLORÓW HEX (natychmiastowe ładowanie Canvasa)
 const SCRATCH_CARDS = [
   { 
     id: 'c1', name: 'ŚWIĄTECZNY GROSZ', price: 1, topPrize: 50, 
     color: 'from-emerald-400 to-emerald-600', type: 'match3', bgPattern: 'bg-emerald-50',
-    titleColor: 'text-white', bannerColor: 'bg-emerald-900', foil: REAL_FOIL,
+    titleColor: 'text-white', bannerColor: 'bg-emerald-900', foilColor: '#94a3b8', // Matowe Srebro
     desc: 'Znajdź 3 identyczne kwoty pod warstwą ścieralną.'
   },
   { 
     id: 'c2', name: 'TRZY AKIRY', price: 2, topPrize: 150, 
     color: 'from-orange-400 to-red-500', type: 'match3_symbol', symbol: '🐕', bgPattern: 'bg-orange-50',
-    titleColor: 'text-yellow-300', bannerColor: 'bg-red-900', foil: REAL_FOIL,
+    titleColor: 'text-yellow-300', bannerColor: 'bg-red-900', foilColor: '#94a3b8',
     desc: 'Zdejmij warstwę, skompletuj 3 Akiry i odbierz nagrodę!'
   },
   { 
     id: 'c3', name: 'GDZIE JEST VELUŚ?', price: 5, topPrize: 300, 
     color: 'from-slate-200 to-slate-400', type: 'find_symbol', symbol: '🐺', bgPattern: 'bg-white',
-    titleColor: 'text-white', bannerColor: 'bg-indigo-800', foil: REAL_FOIL,
+    titleColor: 'text-white', bannerColor: 'bg-indigo-800', foilColor: '#94a3b8',
     desc: 'Znajdź Husky (Velusia), by wygrać kwotę przypisaną do pola.'
   },
   { 
     id: 'c4', name: 'WOREK PREZENTÓW', price: 10, topPrize: 1000, 
     color: 'from-red-500 to-red-700', type: 'match3', bgPattern: 'bg-red-50',
-    titleColor: 'text-yellow-400', bannerColor: 'bg-black', foil: REAL_FOIL,
+    titleColor: 'text-yellow-400', bannerColor: 'bg-black', foilColor: '#94a3b8',
     desc: 'Znajdź 3 identyczne kwoty.'
   },
   { 
     id: 'c5', name: 'ZŁOTA CHOJNA', price: 20, topPrize: 5000, 
     color: 'from-green-500 to-green-700', type: 'numbers', bgPattern: 'bg-[#eef5cd]',
-    titleColor: 'text-yellow-300', bannerColor: 'bg-emerald-900', foil: REAL_FOIL,
+    titleColor: 'text-yellow-300', bannerColor: 'bg-emerald-900', foilColor: '#eab308', // Matowe Złoto!
     desc: 'Jeżeli "TWOJE LICZBY" są takie same jak "LICZBY MIKOŁAJA" wygrywasz!'
   },
   { 
     id: 'c6', name: 'WIELKA BOMBKA', price: 50, topPrize: 20000, 
     color: 'from-fuchsia-500 to-purple-700', type: 'match3', bgPattern: 'bg-pink-50',
-    titleColor: 'text-white', bannerColor: 'bg-fuchsia-950', foil: REAL_FOIL,
+    titleColor: 'text-white', bannerColor: 'bg-fuchsia-950', foilColor: '#94a3b8',
     desc: 'Znajdź 3 identyczne wysokie kwoty.'
   },
   { 
     id: 'c7', name: 'DIAMENTOWY MIKOŁAJ', price: 100, topPrize: 100000, 
     color: 'from-slate-700 to-slate-900', type: 'numbers', bgPattern: 'bg-slate-100',
-    titleColor: 'text-cyan-300', bannerColor: 'bg-slate-800', foil: REAL_FOIL,
+    titleColor: 'text-cyan-300', bannerColor: 'bg-slate-800', foilColor: '#64748b', // Ciemne Srebro VIP
     desc: 'Zagraj o wszystko. Traf wygrywające liczby.'
   }
 ];
@@ -424,16 +423,17 @@ export default function LottoScratch() {
                   </p>
                 </div>
 
-                {/* POLE DO ZDRAPYWANIA */}
+                {/* POLE DO ZDRAPYWANIA - KOLOR ZAMIAST OBRAZKA */}
                 <div className="px-2 pb-3 w-full flex justify-center">
                   <div 
                     className={`relative rounded-sm overflow-hidden border-2 border-slate-700 shadow-inner ${activeCard.bgPattern}`}
                     style={{ touchAction: 'none', width: '320px' }} 
                   >
                     <ScratchCard
+                      key={activeCard.id} // Uproszczony klucz
                       width={320}
                       height={activeCard.type === 'numbers' ? 260 : 180}
-                      image={activeCard.foil}
+                      color={activeCard.foilColor} // <--- TO JEST FIX! Zamiast problematycznego "image"
                       finishPercent={60}
                       onComplete={handleComplete}
                       brushSize={25}
