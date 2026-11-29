@@ -4,7 +4,7 @@ import { doc, getDoc, setDoc, updateDoc, collection, getDocs } from 'firebase/fi
 import { Link } from 'react-router-dom';
 
 export default function Admin() {
-  const IMGBB_API_KEY = "TUTAJ_WKLEJ_TWOJ_KLUCZ_Z_API_IMGBB"; 
+  const IMGBB_API_KEY = "ee8db817e56d88ed6b9d38d5bb38515a"; 
 
   const [day, setDay] = useState('1');
   const [optionsText, setOptionsText] = useState('');
