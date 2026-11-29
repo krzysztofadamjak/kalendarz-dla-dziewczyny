@@ -314,6 +314,7 @@ export default function LottoScratch() {
       const users = [];
       snapshot.forEach(d => {
         users.push({ id: d.id, ...d.data() });
+        // Bezpieczna synchronizacja własnego salda
         if (currentUser && d.id === currentUser) setBalance(d.data().balance);
       });
       setAllUsers(users);
@@ -469,6 +470,14 @@ export default function LottoScratch() {
         const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3'); audio.volume = 0.5; audio.play().catch(()=>{});
       }, 300);
     }
+  };
+  
+  // TĄ FUNKCJĘ WCZEŚNIEJ UCIĘŁO Z KODU - TO JEST ZRODŁO BŁĘDU (ReferenceError: closeCard is not defined)
+  const closeCard = () => {
+    setView('store');
+    setActiveCard(null);
+    setGameData(null);
+    setShowConfetti(false);
   };
 
   // --- WIDOKI ---
