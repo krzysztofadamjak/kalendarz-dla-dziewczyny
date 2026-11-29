@@ -9,7 +9,6 @@ import Barcode from 'react-barcode';
 import { db } from './firebase';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// Złota, sprawdzona folia (ta sama, która w 100% działa w kalendarzu)
 const REAL_FOIL = 'https://images.unsplash.com/photo-1618424181497-157f25b64623?q=80&w=400&auto=format&fit=crop'; 
 
 const SCRATCH_CARDS = [
@@ -425,14 +424,13 @@ export default function LottoScratch() {
                   </p>
                 </div>
 
-                {/* POLE DO ZDRAPYWANIA - DODANO TOUCH-ACTION: NONE oraz idealnie stałą szerokość */}
+                {/* POLE DO ZDRAPYWANIA */}
                 <div className="px-2 pb-3 w-full flex justify-center">
                   <div 
                     className={`relative rounded-sm overflow-hidden border-2 border-slate-700 shadow-inner ${activeCard.bgPattern}`}
                     style={{ touchAction: 'none', width: '320px' }} 
                   >
                     <ScratchCard
-                      key={activeCard.id + view} 
                       width={320}
                       height={activeCard.type === 'numbers' ? 260 : 180}
                       image={activeCard.foil}
