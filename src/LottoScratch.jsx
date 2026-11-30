@@ -20,6 +20,54 @@ const KENO_MIN_STAKE = 2;
 const KENO_MAX_STAKE = 1000;
 const KENO_STAKES = [2, 5, 10, 20, 50, 100, 250, 500, 1000];
 
+// --- KONFIGURACJA RULETKI (STAWKI 2 ZŁ - 1000 ZŁ) ---
+const ROULETTE_MIN_STAKE = 2;
+const ROULETTE_MAX_STAKE = 1000;
+const ROULETTE_STAKES = [2, 5, 10, 20, 50, 100, 250, 500, 1000];
+const ROULETTE_RED_NUMBERS = new Set([
+  1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
+]);
+
+const getRouletteColor = (num) => {
+  if (num === 0) return 'green';
+  return ROULETTE_RED_NUMBERS.has(num) ? 'red' : 'black';
+};
+
+const getRouletteColorLabel = (num) => {
+  const c = getRouletteColor(num);
+  if (c === 'green') return 'Zielone (0)';
+  if (c === 'red') return 'Czerwone';
+  return 'Czarne';
+};
+
+const evaluateRouletteBet = (betType, betNumber, drawnNum, stake) => {
+  const color = getRouletteColor(drawnNum);
+  if (betType === 'red') {
+    return color === 'red' ? { won: true, payout: stake * 2, label: 'Czerwone (2x)' } : { won: false, payout: 0, label: 'Czerwone (2x)' };
+  }
+  if (betType === 'black') {
+    return color === 'black' ? { won: true, payout: stake * 2, label: 'Czarne (2x)' } : { won: false, payout: 0, label: 'Czarne (2x)' };
+  }
+  if (betType === 'even') {
+    return drawnNum !== 0 && drawnNum % 2 === 0 ? { won: true, payout: stake * 2, label: 'Parzyste (2x)' } : { won: false, payout: 0, label: 'Parzyste (2x)' };
+  }
+  if (betType === 'odd') {
+    return drawnNum !== 0 && drawnNum % 2 === 1 ? { won: true, payout: stake * 2, label: 'Nieparzyste (2x)' } : { won: false, payout: 0, label: 'Nieparzyste (2x)' };
+  }
+  if (betType === 'low') {
+    return drawnNum >= 1 && drawnNum <= 18 ? { won: true, payout: stake * 2, label: '1–18 (2x)' } : { won: false, payout: 0, label: '1–18 (2x)' };
+  }
+  if (betType === 'high') {
+    return drawnNum >= 19 && drawnNum <= 36 ? { won: true, payout: stake * 2, label: '19–36 (2x)' } : { won: false, payout: 0, label: '19–36 (2x)' };
+  }
+  if (betType === 'number' && typeof betNumber === 'number') {
+    return drawnNum === betNumber
+      ? { won: true, payout: stake * 36, label: `Numer ${betNumber} (36x)` }
+      : { won: false, payout: 0, label: `Numer ${betNumber} (36x)` };
+  }
+  return { won: false, payout: 0, label: 'Nieznany zakład' };
+};
+
 // Mnożniki wygranej: [liczba_typowanych][liczba_trafień]
 const KENO_PAYOUT_TABLE = {
   1: { 0: 0, 1: 2.5 },
@@ -342,9 +390,10 @@ const generateGameData = (card) => {
 // --- GŁÓWNY KOMPONENT KASYNA ---
 export default function LottoScratch() {
   const { width, height } = useWindowSize();
+  const rouletteTimerRef = useRef(null);
 
   // STANY
-  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno
+  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno, roulette
   
   // Auth
   const [usernameInput, setUsernameInput] = useState('');
@@ -376,11 +425,30 @@ export default function LottoScratch() {
   const [kenoLastResult, setKenoLastResult] = useState(null);
   const [kenoStatusMsg, setKenoStatusMsg] = useState('');
 
+  // Gra - RULETKA (stawki 2 zł - 1000 zł)
+  const [rouletteBetType, setRouletteBetType] = useState('red'); // red, black, even, odd, low, high, number
+  const [rouletteBetNumber, setRouletteBetNumber] = useState(7);
+  const [rouletteStake, setRouletteStake] = useState(10);
+  const [rouletteStakeInput, setRouletteStakeInput] = useState('10');
+  const [rouletteSpinning, setRouletteSpinning] = useState(false);
+  const [roulettePreviewNum, setRoulettePreviewNum] = useState(null);
+  const [rouletteLastSpin, setRouletteLastSpin] = useState(null);
+  const [rouletteHistory, setRouletteHistory] = useState([]);
+  const [rouletteStatusMsg, setRouletteStatusMsg] = useState('');
+
   // Modale
   const [transferTarget, setTransferTarget] = useState(null); 
   const [transferAmount, setTransferAmount] = useState('');
   const [loanTarget, setLoanTarget] = useState(null);
   const [loanData, setLoanData] = useState({ amount: '', interest: 10, installments: 5, interval: 2 });
+
+  useEffect(() => {
+    return () => {
+      if (rouletteTimerRef.current) {
+        clearInterval(rouletteTimerRef.current);
+      }
+    };
+  }, []);
 
   // 1. POŁĄCZENIE Z BAZĄ DANYCH DLA UŻYTKOWNIKÓW
   useEffect(() => {
@@ -605,6 +673,111 @@ export default function LottoScratch() {
     }
   };
 
+  // --- FUNKCJE RULETKI ---
+  const selectRoulettePresetStake = (amt) => {
+    setRouletteStatusMsg('');
+    setRouletteStake(amt);
+    setRouletteStakeInput(String(amt));
+  };
+
+  const handleRouletteStakeInputChange = (val) => {
+    setRouletteStatusMsg('');
+    setRouletteStakeInput(val);
+    const parsed = parseInt(val, 10);
+    if (!Number.isNaN(parsed)) {
+      setRouletteStake(parsed);
+    }
+  };
+
+  const spinRoulette = async () => {
+    setRouletteStatusMsg('');
+    if (rouletteSpinning) return;
+
+    const stakeValue = parseInt(rouletteStakeInput, 10);
+    if (Number.isNaN(stakeValue) || stakeValue < ROULETTE_MIN_STAKE || stakeValue > ROULETTE_MAX_STAKE) {
+      setRouletteStatusMsg(`Stawka w ruletce musi wynosić od ${ROULETTE_MIN_STAKE} zł do ${ROULETTE_MAX_STAKE} zł.`);
+      return;
+    }
+    setRouletteStake(stakeValue);
+
+    if (balance < stakeValue) {
+      setRouletteStatusMsg('Brak wystarczających środków na wspólnym koncie!');
+      return;
+    }
+
+    setRouletteSpinning(true);
+    setShowConfetti(false);
+
+    try {
+      const myRef = doc(db, 'casino_users', currentUser);
+      const mSnap = await getDoc(myRef);
+      if (!mSnap.exists() || mSnap.data().balance < stakeValue) {
+        setRouletteStatusMsg('Brak wystarczających środków na koncie!');
+        setRouletteSpinning(false);
+        return;
+      }
+
+      const balanceAfterStake = mSnap.data().balance - stakeValue;
+      await updateDoc(myRef, { balance: balanceAfterStake });
+
+      const finalNum = Math.floor(Math.random() * 37); // 0..36
+      let step = 0;
+
+      if (rouletteTimerRef.current) clearInterval(rouletteTimerRef.current);
+
+      rouletteTimerRef.current = setInterval(async () => {
+        step += 1;
+        setRoulettePreviewNum(Math.floor(Math.random() * 37));
+
+        if (step >= 18) {
+          clearInterval(rouletteTimerRef.current);
+          rouletteTimerRef.current = null;
+          setRoulettePreviewNum(finalNum);
+
+          const outcome = evaluateRouletteBet(rouletteBetType, rouletteBetNumber, finalNum, stakeValue);
+          const resultObj = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            drawnNum: finalNum,
+            color: getRouletteColor(finalNum),
+            colorLabel: getRouletteColorLabel(finalNum),
+            betLabel: outcome.label,
+            stake: stakeValue,
+            won: outcome.won,
+            payout: outcome.payout,
+          };
+
+          setRouletteLastSpin(resultObj);
+          setRouletteHistory((prev) => [resultObj, ...prev.slice(0, 9)]);
+
+          if (outcome.won && outcome.payout > 0) {
+            const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/09/audio_417ca36b2b.mp3');
+            audio.volume = 0.5;
+            audio.play().catch(() => {});
+            setShowConfetti(true);
+            try {
+              const latestSnap = await getDoc(myRef);
+              const currentBal = latestSnap.exists() ? latestSnap.data().balance : balanceAfterStake;
+              await updateDoc(myRef, { balance: currentBal + outcome.payout });
+            } catch (e) {
+              console.error('Błąd dopisania wygranej w Ruletce:', e);
+            }
+            setRouletteStatusMsg(`Wylosowano ${finalNum} (${resultObj.colorLabel})! Wygrywasz +${outcome.payout} zł!`);
+          } else {
+            const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3');
+            audio.volume = 0.4;
+            audio.play().catch(() => {});
+            setRouletteStatusMsg(`Wylosowano ${finalNum} (${resultObj.colorLabel}). Tym razem bez trafienia (${stakeValue} zł).`);
+          }
+
+          setRouletteSpinning(false);
+        }
+      }, 90);
+    } catch (e) {
+      setRouletteSpinning(false);
+      setRouletteStatusMsg('Błąd podczas uruchamiania ruletki.');
+    }
+  };
+
   // --- FUNKCJE KENO ---
   const selectKenoPresetStake = (amt) => {
     setKenoStatusMsg('');
@@ -723,6 +896,30 @@ export default function LottoScratch() {
   })();
   const selectedPayoutRow = KENO_PAYOUT_TABLE[kenoSelectedNumbers.length] || {};
 
+  const validRouletteStakeForPreview = (() => {
+    const parsed = parseInt(rouletteStakeInput, 10);
+    if (Number.isNaN(parsed)) return ROULETTE_MIN_STAKE;
+    return Math.min(ROULETTE_MAX_STAKE, Math.max(ROULETTE_MIN_STAKE, parsed));
+  })();
+
+  const displayedRouletteNum = rouletteSpinning
+    ? roulettePreviewNum ?? 0
+    : rouletteLastSpin
+      ? rouletteLastSpin.drawnNum
+      : roulettePreviewNum;
+
+  const displayedRouletteColor =
+    typeof displayedRouletteNum === 'number' ? getRouletteColor(displayedRouletteNum) : null;
+
+  const rouletteQuickBets = [
+    { id: 'red', label: 'Czerwone (2x)', activeClass: 'bg-red-600 text-white border-red-300 shadow-[0_0_12px_rgba(220,38,38,0.5)]' },
+    { id: 'black', label: 'Czarne (2x)', activeClass: 'bg-slate-800 text-white border-slate-300 shadow-[0_0_12px_rgba(148,163,184,0.4)]' },
+    { id: 'even', label: 'Parzyste (2x)', activeClass: 'bg-yellow-400 text-blue-950 border-yellow-200' },
+    { id: 'odd', label: 'Nieparzyste (2x)', activeClass: 'bg-yellow-400 text-blue-950 border-yellow-200' },
+    { id: 'low', label: '1–18 (2x)', activeClass: 'bg-emerald-500 text-blue-950 border-emerald-200' },
+    { id: 'high', label: '19–36 (2x)', activeClass: 'bg-emerald-500 text-blue-950 border-emerald-200' },
+  ];
+
   return (
     <div className="min-h-screen bg-[#001738] flex flex-col items-center relative overflow-x-hidden font-sans pb-12">
       <Snowfall color="#ffffff" snowflakeCount={30} style={{ opacity: 0.2, zIndex: 0 }} />
@@ -746,14 +943,20 @@ export default function LottoScratch() {
 
       {view === 'dashboard' && (
         <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full mb-8">
-            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full mb-8">
+            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-lg sm:text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02]">
               🎰 ZDRAPKI LOTTO
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-lg sm:text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎱 GRA KENO</span>
               <span className="text-[11px] font-bold uppercase tracking-wider text-blue-950/90 mt-1">
-                Losowanie za {formatCountdown(kenoRemainingMs)} (co 1:30 min)
+                Za {formatCountdown(kenoRemainingMs)} (co 1:30 min)
+              </span>
+            </button>
+            <button onClick={() => { setShowConfetti(false); setView('roulette'); }} className="w-full bg-gradient-to-r from-red-600 to-rose-800 text-yellow-200 font-black text-lg sm:text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(225,29,72,0.4)] border border-red-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+              <span>🎡 RULETKA</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-yellow-200/90 mt-1">
+                Stawki {ROULETTE_MIN_STAKE}–{ROULETTE_MAX_STAKE} zł
               </span>
             </button>
           </div>
@@ -834,6 +1037,235 @@ export default function LottoScratch() {
               <button onClick={() => setLoanTarget(null)} className="flex-1 bg-slate-700 text-white font-bold py-3 rounded-xl">Anuluj</button>
               <button onClick={grantLoan} className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl">Udziel</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* GRA RULETKA (STAWKI 2 ZŁ - 1000 ZŁ) */}
+      {view === 'roulette' && (
+        <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <button
+            onClick={() => { setShowConfetti(false); setView('dashboard'); }}
+            className="mb-4 bg-white/10 hover:bg-white/20 text-white/80 px-6 py-2 rounded-full font-bold uppercase tracking-widest text-[10px] transition-colors border border-white/20"
+          >
+            ← Wróć do Lobby
+          </button>
+
+          <div className="w-full bg-blue-950/80 backdrop-blur-md border-2 border-yellow-500/60 rounded-3xl p-5 sm:p-6 shadow-2xl mb-6">
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-white/10 pb-4 mb-5">
+              <div>
+                <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-yellow-300 to-amber-500 italic">
+                  ŚWIĄTECZNA RULETKA
+                </h1>
+                <p className="text-xs text-blue-200/80 font-mono">
+                  Liczby 0–36 • Kolory, Parzyste/Nieparzyste, 1–18/19–36 (2x) lub Numer (36x)
+                </p>
+              </div>
+              <div
+                className={`w-16 h-16 rounded-2xl border-2 flex flex-col items-center justify-center font-black shadow-xl ${
+                  displayedRouletteColor === 'red'
+                    ? 'bg-red-600 border-red-300 text-white'
+                    : displayedRouletteColor === 'black'
+                      ? 'bg-slate-900 border-slate-400 text-white'
+                      : displayedRouletteColor === 'green'
+                        ? 'bg-emerald-600 border-emerald-300 text-white'
+                        : 'bg-black/50 border-yellow-400/50 text-yellow-300'
+                }`}
+              >
+                <span className="text-[9px] uppercase tracking-wider opacity-80">
+                  {rouletteSpinning ? 'LOS...' : 'WYNIK'}
+                </span>
+                <span className="text-2xl font-mono leading-none">
+                  {typeof displayedRouletteNum === 'number' ? displayedRouletteNum : '—'}
+                </span>
+              </div>
+            </div>
+
+            {/* Ostatni spin */}
+            {rouletteLastSpin && !rouletteSpinning && (
+              <div
+                className={`rounded-2xl p-4 mb-5 border-2 ${
+                  rouletteLastSpin.won
+                    ? 'bg-emerald-950/70 border-emerald-400 text-emerald-100'
+                    : 'bg-slate-900/80 border-slate-600 text-slate-300'
+                }`}
+              >
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-xs font-black uppercase tracking-widest">
+                    Wylosowano: {rouletteLastSpin.drawnNum} ({rouletteLastSpin.colorLabel})
+                  </span>
+                  <span className="text-xs font-mono font-bold">Zakład: {rouletteLastSpin.betLabel}</span>
+                </div>
+                {rouletteLastSpin.won ? (
+                  <div className="text-lg font-black text-yellow-300">
+                    WYGRANA: +{rouletteLastSpin.payout} zł (dopisna do wspólnego salda!)
+                  </div>
+                ) : (
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Przegrana stawka: {rouletteLastSpin.stake} zł
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Szybkie zakłady 2x */}
+            <div className="mb-4">
+              <div className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold mb-2">
+                Wybierz rodzaj zakładu:
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+                {rouletteQuickBets.map((b) => {
+                  const isActive = rouletteBetType === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={rouletteSpinning}
+                      onClick={() => { setRouletteStatusMsg(''); setRouletteBetType(b.id); }}
+                      className={`py-2.5 px-3 rounded-xl font-black text-xs uppercase tracking-wider border transition-all ${
+                        isActive
+                          ? b.activeClass
+                          : 'bg-black/40 text-blue-100 border-white/15 hover:bg-white/10 disabled:opacity-40'
+                      }`}
+                    >
+                      {b.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Zakład na konkretny numer 0-36 (36x) */}
+              <div className="bg-black/35 border border-white/10 rounded-2xl p-3">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-[10px] uppercase tracking-widest text-yellow-300 font-bold">
+                    Lub obstaw konkretny numer (36x): {rouletteBetType === 'number' ? `Wybrany: ${rouletteBetNumber}` : 'nieaktywny'}
+                  </span>
+                  {rouletteBetType === 'number' && (
+                    <span className="text-[10px] font-mono text-emerald-300 font-bold">
+                      Potencjalna wygrana: {validRouletteStakeForPreview * 36} zł
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-7 sm:grid-cols-10 gap-1">
+                  {Array.from({ length: 37 }, (_, n) => n).map((n) => {
+                    const color = getRouletteColor(n);
+                    const isSelectedNum = rouletteBetType === 'number' && rouletteBetNumber === n;
+                    const colorClasses =
+                      color === 'green'
+                        ? 'bg-emerald-700/80 text-white border-emerald-400/40'
+                        : color === 'red'
+                          ? 'bg-red-700/80 text-white border-red-400/40'
+                          : 'bg-slate-900/90 text-slate-100 border-slate-500/40';
+
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        disabled={rouletteSpinning}
+                        onClick={() => {
+                          setRouletteStatusMsg('');
+                          setRouletteBetType('number');
+                          setRouletteBetNumber(n);
+                        }}
+                        className={`h-8 rounded-lg font-black text-xs border transition-all ${colorClasses} ${
+                          isSelectedNum ? 'ring-2 ring-yellow-300 scale-105 z-10' : 'opacity-85 hover:opacity-100'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Stawki 2 zł - 1000 zł */}
+            <div className="flex flex-col gap-4 mb-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold mr-1">
+                  Stawka ({ROULETTE_MIN_STAKE}–{ROULETTE_MAX_STAKE} zł):
+                </span>
+                {ROULETTE_STAKES.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    disabled={rouletteSpinning}
+                    onClick={() => selectRoulettePresetStake(amt)}
+                    className={`px-3 py-1.5 rounded-xl font-black text-xs border transition-colors ${
+                      validRouletteStakeForPreview === amt
+                        ? 'bg-emerald-500 text-blue-950 border-emerald-300'
+                        : 'bg-black/40 text-white/80 border-white/15 hover:bg-white/10 disabled:opacity-40'
+                    }`}
+                  >
+                    {amt} zł
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 bg-black/40 border border-white/15 rounded-2xl px-3 py-2">
+                  <label htmlFor="roulette-stake-input" className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold whitespace-nowrap">
+                    Własna stawka:
+                  </label>
+                  <input
+                    id="roulette-stake-input"
+                    type="number"
+                    min={ROULETTE_MIN_STAKE}
+                    max={ROULETTE_MAX_STAKE}
+                    value={rouletteStakeInput}
+                    disabled={rouletteSpinning}
+                    onChange={(e) => handleRouletteStakeInputChange(e.target.value)}
+                    className="w-24 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-1.5 text-white font-black text-sm text-center"
+                  />
+                  <span className="text-xs font-bold text-yellow-300">zł</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={spinRoulette}
+                  disabled={rouletteSpinning || balance < validRouletteStakeForPreview}
+                  className={`py-3 px-6 rounded-2xl font-black text-sm uppercase tracking-widest transition-all border-2 ${
+                    !rouletteSpinning && balance >= validRouletteStakeForPreview
+                      ? 'bg-yellow-400 hover:bg-yellow-300 text-blue-950 border-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.4)]'
+                      : 'bg-black/50 text-white/30 border-white/10 cursor-not-allowed'
+                  }`}
+                >
+                  {rouletteSpinning ? 'Kręcenie...' : `Zakręć za ${validRouletteStakeForPreview} zł`}
+                </button>
+              </div>
+            </div>
+
+            {rouletteStatusMsg && (
+              <p className="mt-4 text-center text-xs font-bold text-yellow-300 bg-black/40 border border-yellow-500/30 rounded-xl py-2.5 px-4">
+                {rouletteStatusMsg}
+              </p>
+            )}
+
+            {/* Historia ostatnich spinów */}
+            {rouletteHistory.length > 0 && (
+              <div className="mt-5 pt-4 border-t border-white/10">
+                <div className="text-[10px] uppercase tracking-widest text-blue-200/70 font-bold mb-2">
+                  Ostatnie wyniki ruletki
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {rouletteHistory.map((item) => (
+                    <span
+                      key={item.id}
+                      className={`px-2.5 py-1 rounded-full text-xs font-black font-mono border ${
+                        item.color === 'red'
+                          ? 'bg-red-700/80 text-white border-red-400/50'
+                          : item.color === 'black'
+                            ? 'bg-slate-900 text-white border-slate-500/50'
+                            : 'bg-emerald-700/80 text-white border-emerald-400/50'
+                      }`}
+                    >
+                      {item.drawnNum} {item.won ? `(+${item.payout} zł)` : ''}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
