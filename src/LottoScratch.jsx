@@ -58,6 +58,66 @@ const SAFE_MULTIPLIERS_BY_ATTEMPT = {
   6: 1.5,
 };
 
+// --- KONFIGURACJA GRY LITERALNIE (STAWKI 2 ZŁ - 1000 ZŁ) ---
+const LITERALNIE_MIN_STAKE = 2;
+const LITERALNIE_MAX_STAKE = 1000;
+const LITERALNIE_STAKES = [2, 5, 10, 20, 50, 100, 250, 500, 1000];
+const LITERALNIE_WORD_LENGTH = 5;
+const LITERALNIE_MAX_ATTEMPTS = 6;
+const LITERALNIE_MULTIPLIERS = {
+  1: 12,
+  2: 7,
+  3: 4.5,
+  4: 3,
+  5: 2,
+  6: 1.5,
+};
+const LITERALNIE_WORDS = [
+  'KWIAT', 'SKARB', 'ZIMOW', 'PERŁA', 'LASER', 'KRAINA', 'DROGA', 'NOCNY',
+  'ŚWIAT', 'SŁOWO', 'ZAMEK', 'MOSTY', 'WODA', 'OGIEŃ', 'GWIAZ', 'CHMURA',
+  'BURZA', 'ISKIER', 'WIATR', 'MROZY', 'SZRON', 'KUBEK', 'KLUCZ', 'SERCE',
+  'PIÓRO', 'KARTY', 'ŻETON', 'FORTU', 'SZANSA', 'AKCJA', 'TAJNE', 'ŚLEDZ',
+].filter((w) => w.length === LITERALNIE_WORD_LENGTH);
+
+const LITERALNIE_KEY_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ł'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M', 'Ą', 'Ę', 'Ś'],
+  ['Ć', 'Ń', 'Ó', 'Ź', 'Ż'],
+];
+
+const pickSecretLiteralnieWord = () => {
+  const pool = LITERALNIE_WORDS.length > 0 ? LITERALNIE_WORDS : ['SKARB', 'ZAMEK', 'KLUCZ', 'SERCE', 'WIATR'];
+  return pool[Math.floor(Math.random() * pool.length)];
+};
+
+// Zwraca tablicę statusów ['correct' | 'present' | 'absent'] z poprawnym obsługiwaniem powtórzeń liter
+const evaluateLiteralnieGuess = (secret, guess) => {
+  const res = Array(LITERALNIE_WORD_LENGTH).fill('absent');
+  const remainingCounts = {};
+
+  for (let i = 0; i < LITERALNIE_WORD_LENGTH; i++) {
+    if (guess[i] === secret[i]) {
+      res[i] = 'correct';
+    } else {
+      const ch = secret[i];
+      remainingCounts[ch] = (remainingCounts[ch] || 0) + 1;
+    }
+  }
+
+  for (let i = 0; i < LITERALNIE_WORD_LENGTH; i++) {
+    if (res[i] !== 'correct') {
+      const ch = guess[i];
+      if (remainingCounts[ch] > 0) {
+        res[i] = 'present';
+        remainingCounts[ch] -= 1;
+      }
+    }
+  }
+
+  return res;
+};
+
 const generateSecretSafeCode = () => {
   const pool = [...SAFE_DIGITS];
   for (let i = pool.length - 1; i > 0; i--) {
@@ -509,7 +569,7 @@ export default function LottoScratch() {
   const slotsTimerRef = useRef(null);
 
   // STANY
-  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno, roulette, slots, safe
+  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno, roulette, slots, safe, literalnie
   
   // Auth
   const [usernameInput, setUsernameInput] = useState('');
@@ -563,10 +623,18 @@ export default function LottoScratch() {
   // Gra - SEJF / ZŁAMANIE SZYFRU (stawki 2 zł - 1000 zł)
   const [safeStake, setSafeStake] = useState(10);
   const [safeStakeInput, setSafeStakeInput] = useState('10');
-  const [safeActiveSession, setSafeActiveSession] = useState(null); // { secret, stake, guesses: [{ code, exact, misplaced }] }
-  const [safeCurrentGuess, setSafeCurrentGuess] = useState([]); // tablica do 4 cyfr 1..6
+  const [safeActiveSession, setSafeActiveSession] = useState(null);
+  const [safeCurrentGuess, setSafeCurrentGuess] = useState([]);
   const [safeLastOutcome, setSafeLastOutcome] = useState(null);
   const [safeStatusMsg, setSafeStatusMsg] = useState('');
+
+  // Gra - LITERALNIE (stawki 2 zł - 1000 zł)
+  const [litStake, setLitStake] = useState(10);
+  const [litStakeInput, setLitStakeInput] = useState('10');
+  const [litActiveSession, setLitActiveSession] = useState(null); // { secret, stake, rows: [{ word, statuses }] }
+  const [litCurrentWord, setLitCurrentWord] = useState('');
+  const [litLastOutcome, setLitLastOutcome] = useState(null);
+  const [litStatusMsg, setLitStatusMsg] = useState('');
 
   // Modale
   const [transferTarget, setTransferTarget] = useState(null); 
@@ -806,6 +874,148 @@ export default function LottoScratch() {
         const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3'); audio.volume = 0.5; audio.play().catch(()=>{});
       }, 300);
     }
+  };
+
+  // --- FUNKCJE GRY LITERALNIE ---
+  const selectLitPresetStake = (amt) => {
+    setLitStatusMsg('');
+    setLitStake(amt);
+    setLitStakeInput(String(amt));
+  };
+
+  const handleLitStakeInputChange = (val) => {
+    setLitStatusMsg('');
+    setLitStakeInput(val);
+    const parsed = parseInt(val, 10);
+    if (!Number.isNaN(parsed)) {
+      setLitStake(parsed);
+    }
+  };
+
+  const startLiteralnieSession = async () => {
+    setLitStatusMsg('');
+    if (litActiveSession) return;
+
+    const stakeValue = parseInt(litStakeInput, 10);
+    if (Number.isNaN(stakeValue) || stakeValue < LITERALNIE_MIN_STAKE || stakeValue > LITERALNIE_MAX_STAKE) {
+      setLitStatusMsg(`Stawka w Literalnie musi wynosić od ${LITERALNIE_MIN_STAKE} zł do ${LITERALNIE_MAX_STAKE} zł.`);
+      return;
+    }
+    setLitStake(stakeValue);
+
+    if (balance < stakeValue) {
+      setLitStatusMsg('Brak wystarczających środków na wspólnym koncie!');
+      return;
+    }
+
+    try {
+      const myRef = doc(db, 'casino_users', currentUser);
+      const mSnap = await getDoc(myRef);
+      if (!mSnap.exists() || mSnap.data().balance < stakeValue) {
+        setLitStatusMsg('Brak wystarczających środków na koncie!');
+        return;
+      }
+
+      await updateDoc(myRef, { balance: mSnap.data().balance - stakeValue });
+      setShowConfetti(false);
+      setLitLastOutcome(null);
+      setLitCurrentWord('');
+      setLitActiveSession({
+        secret: pickSecretLiteralnieWord(),
+        stake: stakeValue,
+        rows: [],
+      });
+      setLitStatusMsg(`Runda rozpoczęta za ${stakeValue} zł! Wpisz 5-literowe słowo (6 prób).`);
+    } catch (e) {
+      setLitStatusMsg('Błąd podczas uruchamiania gry Literalnie.');
+    }
+  };
+
+  const appendLitLetter = (letter) => {
+    setLitStatusMsg('');
+    if (!litActiveSession) return;
+    if (litCurrentWord.length >= LITERALNIE_WORD_LENGTH) return;
+    setLitCurrentWord((prev) => prev + letter);
+  };
+
+  const removeLitLetter = () => {
+    setLitStatusMsg('');
+    setLitCurrentWord((prev) => prev.slice(0, -1));
+  };
+
+  const submitLiteralnieWord = async () => {
+    setLitStatusMsg('');
+    if (!litActiveSession) return;
+
+    const normalized = litCurrentWord.trim().toUpperCase();
+    if (normalized.length !== LITERALNIE_WORD_LENGTH) {
+      setLitStatusMsg(`Słowo musi składać się dokładnie z ${LITERALNIE_WORD_LENGTH} liter.`);
+      return;
+    }
+
+    const attemptNumber = litActiveSession.rows.length + 1;
+    const statuses = evaluateLiteralnieGuess(litActiveSession.secret, normalized);
+    const nextRows = [
+      ...litActiveSession.rows,
+      { word: normalized, statuses },
+    ];
+
+    setLitCurrentWord('');
+
+    if (normalized === litActiveSession.secret) {
+      const mult = LITERALNIE_MULTIPLIERS[attemptNumber] || 1.5;
+      const payout = Math.round(litActiveSession.stake * mult);
+      setLitActiveSession(null);
+      setLitLastOutcome({
+        won: true,
+        secret: litActiveSession.secret,
+        attemptsUsed: attemptNumber,
+        mult,
+        stake: litActiveSession.stake,
+        payout,
+      });
+
+      const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/09/audio_417ca36b2b.mp3');
+      audio.volume = 0.5;
+      audio.play().catch(() => {});
+      setShowConfetti(true);
+
+      try {
+        const myRef = doc(db, 'casino_users', currentUser);
+        const mSnap = await getDoc(myRef);
+        if (mSnap.exists()) {
+          await updateDoc(myRef, { balance: mSnap.data().balance + payout });
+        }
+      } catch (e) {
+        console.error('Błąd dopisania wygranej w Literalnie:', e);
+      }
+      setLitStatusMsg(`Brawo! Odgadnięto "${litActiveSession.secret}" w ${attemptNumber}. próbie (${mult}x) — +${payout} zł!`);
+      return;
+    }
+
+    if (attemptNumber >= LITERALNIE_MAX_ATTEMPTS) {
+      setLitActiveSession(null);
+      setLitLastOutcome({
+        won: false,
+        secret: litActiveSession.secret,
+        attemptsUsed: attemptNumber,
+        mult: 0,
+        stake: litActiveSession.stake,
+        payout: 0,
+      });
+
+      const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3');
+      audio.volume = 0.4;
+      audio.play().catch(() => {});
+      setLitStatusMsg(`Koniec prób! Tajne słowo to: ${litActiveSession.secret}.`);
+      return;
+    }
+
+    setLitActiveSession({
+      ...litActiveSession,
+      rows: nextRows,
+    });
+    setLitStatusMsg(`Próba ${attemptNumber}/${LITERALNIE_MAX_ATTEMPTS}: sprawdź kolory liter i spróbuj dalej.`);
   };
 
   // --- FUNKCJE SEJFU / ZŁAMANIA SZYFRU ---
@@ -1303,6 +1513,12 @@ export default function LottoScratch() {
     return Math.min(SAFE_MAX_STAKE, Math.max(SAFE_MIN_STAKE, parsed));
   })();
 
+  const validLitStakeForPreview = (() => {
+    const parsed = parseInt(litStakeInput, 10);
+    if (Number.isNaN(parsed)) return LITERALNIE_MIN_STAKE;
+    return Math.min(LITERALNIE_MAX_STAKE, Math.max(LITERALNIE_MIN_STAKE, parsed));
+  })();
+
   const displayedRouletteNum = rouletteSpinning
     ? roulettePreviewNum ?? 0
     : rouletteLastSpin
@@ -1324,6 +1540,24 @@ export default function LottoScratch() {
   const activeSafeStake = safeActiveSession ? safeActiveSession.stake : validSafeStakeForPreview;
   const nextSafeAttemptNumber = safeActiveSession ? safeActiveSession.guesses.length + 1 : 1;
   const nextSafeMultiplier = SAFE_MULTIPLIERS_BY_ATTEMPT[nextSafeAttemptNumber] || 1.5;
+
+  const activeLitStake = litActiveSession ? litActiveSession.stake : validLitStakeForPreview;
+  const nextLitAttemptNumber = litActiveSession ? litActiveSession.rows.length + 1 : 1;
+  const nextLitMultiplier = LITERALNIE_MULTIPLIERS[nextLitAttemptNumber] || 1.5;
+
+  // Mapa najlepszych statusów liter na klawiaturze ekranowej
+  const litKeyStatusMap = {};
+  if (litActiveSession) {
+    const rank = { absent: 1, present: 2, correct: 3 };
+    litActiveSession.rows.forEach((r) => {
+      r.word.split('').forEach((ch, idx) => {
+        const st = r.statuses[idx];
+        if (!litKeyStatusMap[ch] || rank[st] > rank[litKeyStatusMap[ch]]) {
+          litKeyStatusMap[ch] = st;
+        }
+      });
+    });
+  }
 
   return (
     <div className="min-h-screen bg-[#001738] flex flex-col items-center relative overflow-x-hidden font-sans pb-12">
@@ -1347,34 +1581,40 @@ export default function LottoScratch() {
       </div>
 
       {view === 'dashboard' && (
-        <div className="w-full max-w-4xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 w-full mb-8">
-            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+        <div className="w-full max-w-5xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 w-full mb-8">
+            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-sm sm:text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎰 ZDRAPKI</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-100/90 mt-1">Lotto</span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-sm sm:text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎱 KENO</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-950/90 mt-1">
                 Za {formatCountdown(kenoRemainingMs)}
               </span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('roulette'); }} className="w-full bg-gradient-to-r from-red-600 to-rose-800 text-yellow-200 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(225,29,72,0.4)] border border-red-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('roulette'); }} className="w-full bg-gradient-to-r from-red-600 to-rose-800 text-yellow-200 font-black text-sm sm:text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(225,29,72,0.4)] border border-red-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎡 RULETKA</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-yellow-200/90 mt-1">
                 {ROULETTE_MIN_STAKE}–{ROULETTE_MAX_STAKE} zł
               </span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('slots'); }} className="w-full bg-gradient-to-r from-yellow-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(250,204,21,0.45)] border-2 border-yellow-200 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('slots'); }} className="w-full bg-gradient-to-r from-yellow-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-sm sm:text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(250,204,21,0.45)] border-2 border-yellow-200 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎰 BANDYTA</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-900 mt-1">
                 Slot 3x3 • Do 50x
               </span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('safe'); }} className="w-full bg-gradient-to-r from-slate-700 via-slate-800 to-zinc-900 text-amber-200 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(15,23,42,0.7)] border-2 border-amber-500/50 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('safe'); }} className="w-full bg-gradient-to-r from-slate-700 via-slate-800 to-zinc-900 text-amber-200 font-black text-sm sm:text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(15,23,42,0.7)] border-2 border-amber-500/50 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🔐 SEJF</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90 mt-1">
                 Kod 4 cyfry • Do 10x
+              </span>
+            </button>
+            <button onClick={() => { setShowConfetti(false); setView('literalnie'); }} className="w-full bg-gradient-to-r from-teal-500 via-emerald-600 to-cyan-700 text-white font-black text-sm sm:text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(20,184,166,0.45)] border-2 border-teal-200/70 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+              <span>🔤 LITERALNIE</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-100 mt-1">
+                Słowo 5 liter • Do 12x
               </span>
             </button>
           </div>
@@ -1459,6 +1699,290 @@ export default function LottoScratch() {
         </div>
       )}
 
+      {/* GRA LITERALNIE (STAWKI 2 ZŁ - 1000 ZŁ) */}
+      {view === 'literalnie' && (
+        <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <button
+            onClick={() => { setShowConfetti(false); setView('dashboard'); }}
+            className="mb-4 bg-white/10 hover:bg-white/20 text-white/80 px-6 py-2 rounded-full font-bold uppercase tracking-widest text-[10px] transition-colors border border-white/20"
+          >
+            ← Wróć do Lobby
+          </button>
+
+          <div className="w-full bg-gradient-to-b from-teal-500 via-emerald-700 to-slate-900 p-1.5 rounded-[34px] shadow-[0_18px_50px_rgba(0,0,0,0.85)] border-2 border-teal-200/70 mb-6">
+            <div className="w-full bg-slate-950/95 rounded-[28px] p-5 sm:p-6 border border-white/10">
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-white/10 pb-4 mb-5">
+                <div>
+                  <div className="inline-flex items-center gap-2 bg-teal-950/90 border border-teal-400/40 text-teal-200 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-1.5">
+                    <span>🔤</span> Słowna Zagadka • {LITERALNIE_MAX_ATTEMPTS} Próby
+                  </div>
+                  <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-200 via-emerald-300 to-yellow-300 italic">
+                    LITERALNIE
+                  </h1>
+                  <p className="text-xs text-slate-300/80 font-mono">
+                    Hasło z {LITERALNIE_WORD_LENGTH} liter • Stawki {LITERALNIE_MIN_STAKE}–{LITERALNIE_MAX_STAKE} zł • Wspólne konto
+                  </p>
+                </div>
+
+                <div className="bg-black/60 border-2 border-teal-400/50 px-4 py-2.5 rounded-2xl text-center">
+                  <div className="text-[9px] uppercase tracking-widest text-teal-200/80 font-bold">
+                    {litActiveSession ? `Próba ${nextLitAttemptNumber}/${LITERALNIE_MAX_ATTEMPTS}` : 'Mnożnik (1. próba)'}
+                  </div>
+                  <div className="text-xl font-black font-mono text-yellow-300">
+                    {litActiveSession
+                      ? `${nextLitMultiplier}x (${Math.round(activeLitStake * nextLitMultiplier)} zł)`
+                      : `${LITERALNIE_MULTIPLIERS[1]}x (${validLitStakeForPreview * LITERALNIE_MULTIPLIERS[1]} zł)`}
+                  </div>
+                </div>
+              </div>
+
+              {/* Wynik zakończonej rundy */}
+              {litLastOutcome && !litActiveSession && (
+                <div
+                  className={`rounded-2xl p-4 mb-5 border-2 ${
+                    litLastOutcome.won
+                      ? 'bg-emerald-950/70 border-emerald-400 text-emerald-100'
+                      : 'bg-red-950/60 border-red-500/60 text-red-100'
+                  }`}
+                >
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+                    <span className="text-xs font-black uppercase tracking-widest">
+                      {litLastOutcome.won
+                        ? `Odgadnięto w ${litLastOutcome.attemptsUsed}. próbie!`
+                        : `Nie udało się odgadnąć po ${litLastOutcome.attemptsUsed} próbach`}
+                    </span>
+                    <span className="text-xs font-mono font-bold">
+                      Hasło: {litLastOutcome.secret}
+                    </span>
+                  </div>
+                  {litLastOutcome.won ? (
+                    <div className="text-lg font-black text-yellow-300">
+                      WYGRANA: +{litLastOutcome.payout} zł ({litLastOutcome.mult}x ze stawki {litLastOutcome.stake} zł)
+                    </div>
+                  ) : (
+                    <div className="text-xs font-bold uppercase tracking-wider text-red-300">
+                      Przegrana stawka: {litLastOutcome.stake} zł
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {litActiveSession ? (
+                <>
+                  {/* Plansza 6 prób x 5 liter */}
+                  <div className="bg-black/45 border border-white/10 rounded-2xl p-4 mb-4">
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-3 text-[10px] font-mono text-slate-300">
+                      <span>
+                        <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-500 mr-1"></span>Dobre miejsce
+                      </span>
+                      <span>
+                        <span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400 mr-1"></span>Inne miejsce
+                      </span>
+                      <span>
+                        <span className="inline-block w-2.5 h-2.5 rounded-sm bg-slate-700 mr-1"></span>Brak w słowie
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-2 mb-4">
+                      {Array.from({ length: LITERALNIE_MAX_ATTEMPTS }, (_, rIdx) => {
+                        const submittedRow = litActiveSession.rows[rIdx];
+                        const isCurrentRow = rIdx === litActiveSession.rows.length;
+
+                        return (
+                          <div key={rIdx} className="grid grid-cols-5 gap-2 max-w-xs mx-auto w-full">
+                            {Array.from({ length: LITERALNIE_WORD_LENGTH }, (_, cIdx) => {
+                              if (submittedRow) {
+                                const ch = submittedRow.word[cIdx];
+                                const st = submittedRow.statuses[cIdx];
+                                const boxStyle =
+                                  st === 'correct'
+                                    ? 'bg-emerald-600 border-emerald-300 text-white'
+                                    : st === 'present'
+                                      ? 'bg-amber-500 border-amber-200 text-slate-950'
+                                      : 'bg-slate-800 border-slate-600 text-slate-300';
+                                return (
+                                  <div
+                                    key={cIdx}
+                                    className={`h-11 rounded-xl border-2 flex items-center justify-center font-black text-lg font-mono ${boxStyle}`}
+                                  >
+                                    {ch}
+                                  </div>
+                                );
+                              }
+
+                              const typingChar = isCurrentRow ? litCurrentWord[cIdx] || '' : '';
+                              return (
+                                <div
+                                  key={cIdx}
+                                  className={`h-11 rounded-xl border-2 flex items-center justify-center font-black text-lg font-mono ${
+                                    isCurrentRow
+                                      ? 'bg-slate-900 border-teal-300/70 text-white'
+                                      : 'bg-black/40 border-white/10 text-slate-600'
+                                  }`}
+                                >
+                                  {typingChar}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Ręczne wpisanie + klawiatura literowa */}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2 mb-3">
+                      <input
+                        type="text"
+                        maxLength={LITERALNIE_WORD_LENGTH}
+                        value={litCurrentWord}
+                        onChange={(e) => {
+                          setLitStatusMsg('');
+                          setLitCurrentWord(e.target.value.replace(/[^a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, '').toUpperCase());
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') submitLiteralnieWord();
+                        }}
+                        placeholder="WPISZ 5 LITER"
+                        className="bg-slate-900 border border-teal-300/40 rounded-xl px-3 py-2 text-center font-mono font-black tracking-widest text-white uppercase sm:w-44"
+                      />
+                      <button
+                        type="button"
+                        onClick={removeLitLetter}
+                        disabled={litCurrentWord.length === 0}
+                        className="bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold px-3 py-2 rounded-xl text-xs uppercase border border-white/15"
+                      >
+                        ← Cofnij
+                      </button>
+                      <button
+                        type="button"
+                        onClick={submitLiteralnieWord}
+                        disabled={litCurrentWord.length !== LITERALNIE_WORD_LENGTH}
+                        className={`font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider border-2 transition-all ${
+                          litCurrentWord.length === LITERALNIE_WORD_LENGTH
+                            ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-200'
+                            : 'bg-black/50 text-white/30 border-white/10 cursor-not-allowed'
+                        }`}
+                      >
+                        Sprawdź słowo
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      {LITERALNIE_KEY_ROWS.map((rowKeys, rIdx) => (
+                        <div key={rIdx} className="flex flex-wrap justify-center gap-1">
+                          {rowKeys.map((k) => {
+                            const st = litKeyStatusMap[k];
+                            const keyColor =
+                              st === 'correct'
+                                ? 'bg-emerald-600 text-white border-emerald-300'
+                                : st === 'present'
+                                  ? 'bg-amber-500 text-slate-950 border-amber-200'
+                                  : st === 'absent'
+                                    ? 'bg-slate-900 text-slate-500 border-slate-700'
+                                    : 'bg-slate-800 hover:bg-slate-700 text-white border-white/15';
+
+                            return (
+                              <button
+                                key={k}
+                                type="button"
+                                disabled={litCurrentWord.length >= LITERALNIE_WORD_LENGTH}
+                                onClick={() => appendLitLetter(k)}
+                                className={`w-7 sm:w-8 h-8 rounded-lg font-black text-xs border transition-colors disabled:opacity-40 ${keyColor}`}
+                              >
+                                {k}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                /* Wybór stawki (2 zł - 1000 zł) i start rundy */
+                <div className="flex flex-col gap-4">
+                  <div className="bg-black/40 border border-white/10 rounded-2xl p-3.5 text-xs font-mono text-slate-200">
+                    <div className="text-[10px] uppercase tracking-widest text-teal-300 font-bold mb-1.5">
+                      Mnożniki za odgadnięcie 5-literowego słowa (stawka {validLitStakeForPreview} zł)
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      {Object.entries(LITERALNIE_MULTIPLIERS).map(([att, mult]) => (
+                        <span
+                          key={att}
+                          className="bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1"
+                        >
+                          {att}. próba: <strong className="text-emerald-400">{Math.round(validLitStakeForPreview * mult)} zł</strong> ({mult}x)
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mr-1">
+                      Stawka ({LITERALNIE_MIN_STAKE}–{LITERALNIE_MAX_STAKE} zł):
+                    </span>
+                    {LITERALNIE_STAKES.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => selectLitPresetStake(amt)}
+                        className={`px-3 py-1.5 rounded-xl font-black text-xs border transition-colors ${
+                          validLitStakeForPreview === amt
+                            ? 'bg-emerald-500 text-blue-950 border-emerald-300'
+                            : 'bg-black/50 text-white/80 border-white/15 hover:bg-white/10'
+                        }`}
+                      >
+                        {amt} zł
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 bg-black/50 border border-white/15 rounded-2xl px-3 py-2">
+                      <label
+                        htmlFor="lit-stake-input"
+                        className="text-[10px] uppercase tracking-widest text-slate-300 font-bold whitespace-nowrap"
+                      >
+                        Własna stawka:
+                      </label>
+                      <input
+                        id="lit-stake-input"
+                        type="number"
+                        min={LITERALNIE_MIN_STAKE}
+                        max={LITERALNIE_MAX_STAKE}
+                        value={litStakeInput}
+                        onChange={(e) => handleLitStakeInputChange(e.target.value)}
+                        className="w-24 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-1.5 text-white font-black text-sm text-center"
+                      />
+                      <span className="text-xs font-bold text-yellow-300">zł</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={startLiteralnieSession}
+                      disabled={balance < validLitStakeForPreview}
+                      className={`py-3.5 px-6 rounded-2xl font-black text-sm uppercase tracking-widest transition-all border-2 ${
+                        balance >= validLitStakeForPreview
+                          ? 'bg-teal-400 hover:bg-teal-300 text-slate-950 border-teal-100 shadow-[0_0_20px_rgba(45,212,191,0.45)]'
+                          : 'bg-black/50 text-white/30 border-white/10 cursor-not-allowed'
+                      }`}
+                    >
+                      Zagraj za {validLitStakeForPreview} zł
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {litStatusMsg && (
+                <p className="mt-4 text-center text-xs font-bold text-yellow-300 bg-black/50 border border-yellow-500/30 rounded-xl py-2.5 px-4">
+                  {litStatusMsg}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* GRA SEJF / ZŁAMANIE SZYFRU (STAWKI 2 ZŁ - 1000 ZŁ) */}
       {view === 'safe' && (
         <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
@@ -1496,7 +2020,6 @@ export default function LottoScratch() {
                 </div>
               </div>
 
-              {/* Wynik zakończonej sesji sejfu */}
               {safeLastOutcome && !safeActiveSession && (
                 <div
                   className={`rounded-2xl p-4 mb-5 border-2 ${
@@ -1527,10 +2050,8 @@ export default function LottoScratch() {
                 </div>
               )}
 
-              {/* Aktywna sesja łamania szyfru */}
               {safeActiveSession ? (
                 <>
-                  {/* 4 okienka wpisywanego kodu */}
                   <div className="bg-black/50 border border-amber-400/30 rounded-2xl p-4 mb-4">
                     <div className="flex justify-between items-center mb-3">
                       <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">
@@ -1559,7 +2080,6 @@ export default function LottoScratch() {
                       })}
                     </div>
 
-                    {/* Klawiatura cyfr 1-6 */}
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-3">
                       {SAFE_DIGITS.map((digit) => {
                         const alreadyUsed = safeCurrentGuess.includes(digit);
@@ -1605,7 +2125,6 @@ export default function LottoScratch() {
                     </div>
                   </div>
 
-                  {/* Historia prób w bieżącym sejfie */}
                   <div className="bg-black/40 border border-white/10 rounded-2xl p-3.5">
                     <div className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mb-2">
                       Dziennik prób ({safeActiveSession.guesses.length}/{SAFE_MAX_ATTEMPTS})
@@ -1638,7 +2157,6 @@ export default function LottoScratch() {
                   </div>
                 </>
               ) : (
-                /* Wybór stawki (2 zł - 1000 zł) i otwarcie nowego sejfu */
                 <div className="flex flex-col gap-4">
                   <div className="bg-black/40 border border-white/10 rounded-2xl p-3.5 text-xs font-mono text-slate-200">
                     <div className="text-[10px] uppercase tracking-widest text-amber-300 font-bold mb-1.5">
