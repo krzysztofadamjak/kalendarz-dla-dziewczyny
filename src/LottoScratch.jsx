@@ -28,6 +28,84 @@ const ROULETTE_RED_NUMBERS = new Set([
   1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
 ]);
 
+// --- KONFIGURACJA JEDNORĘKIEGO BANDYTY (STAWKI 2 ZŁ - 1000 ZŁ) ---
+const SLOTS_MIN_STAKE = 2;
+const SLOTS_MAX_STAKE = 1000;
+const SLOTS_STAKES = [2, 5, 10, 20, 50, 100, 250, 500, 1000];
+const SLOT_SYMBOLS = [
+  { id: 'seven', icon: '7️⃣', label: 'Potrójne 7', mult3: 50, accent: 'from-red-500/30 to-amber-500/30 border-amber-400/60' },
+  { id: 'diamond', icon: '💎', label: 'Diamenty', mult3: 25, accent: 'from-cyan-500/25 to-blue-600/25 border-cyan-300/50' },
+  { id: 'bell', icon: '🔔', label: 'Dzwonki', mult3: 12, accent: 'from-yellow-500/25 to-amber-600/25 border-yellow-300/50' },
+  { id: 'gift', icon: '🎁', label: 'Prezenty', mult3: 8, accent: 'from-rose-500/25 to-red-700/25 border-rose-300/50' },
+  { id: 'tree', icon: '🎄', label: 'Choinki', mult3: 5, accent: 'from-emerald-500/25 to-green-700/25 border-emerald-300/50' },
+  { id: 'santa', icon: '🎅', label: 'Mikołaje', mult3: 3, accent: 'from-red-600/25 to-slate-800/40 border-red-400/50' },
+  { id: 'star', icon: '⭐', label: 'Gwiazdki', mult3: 15, starSingleMult: 0.5, starDoubleMult: 2, accent: 'from-amber-400/30 to-yellow-600/30 border-yellow-200/70' },
+];
+
+const pickRandomSlotSymbol = () => {
+  // Ważone losowanie: rzadsze wysokie symbole, częstsze świąteczne
+  const weights = [
+    { sym: SLOT_SYMBOLS[0], w: 4 },  // 7️⃣
+    { sym: SLOT_SYMBOLS[1], w: 8 },  // 💎
+    { sym: SLOT_SYMBOLS[2], w: 14 }, // 🔔
+    { sym: SLOT_SYMBOLS[3], w: 18 }, // 🎁
+    { sym: SLOT_SYMBOLS[4], w: 22 }, // 🎄
+    { sym: SLOT_SYMBOLS[5], w: 22 }, // 🎅
+    { sym: SLOT_SYMBOLS[6], w: 12 }, // ⭐
+  ];
+  const total = weights.reduce((acc, item) => acc + item.w, 0);
+  let r = Math.random() * total;
+  for (const item of weights) {
+    r -= item.w;
+    if (r <= 0) return item.sym;
+  }
+  return SLOT_SYMBOLS[5];
+};
+
+const generateSlotGrid = () => [
+  [pickRandomSlotSymbol(), pickRandomSlotSymbol(), pickRandomSlotSymbol()],
+  [pickRandomSlotSymbol(), pickRandomSlotSymbol(), pickRandomSlotSymbol()],
+  [pickRandomSlotSymbol(), pickRandomSlotSymbol(), pickRandomSlotSymbol()],
+];
+
+const evaluateSlotPayline = (middleRow, stake) => {
+  const [c0, c1, c2] = middleRow;
+
+  // 3 identyczne symbole na środkowej linii
+  if (c0.id === c1.id && c1.id === c2.id) {
+    return {
+      won: true,
+      payout: Math.round(stake * c0.mult3),
+      reason: `3x ${c0.icon} na linii wypłat (${c0.mult3}x)`,
+    };
+  }
+
+  // Liczenie gwiazdek ⭐ na środkowej linii
+  const starsCount = middleRow.filter((s) => s.id === 'star').length;
+  const starSym = SLOT_SYMBOLS.find((s) => s.id === 'star');
+  if (starsCount === 2 && starSym?.starDoubleMult) {
+    return {
+      won: true,
+      payout: Math.round(stake * starSym.starDoubleMult),
+      reason: `2x ⭐ na linii wypłat (${starSym.starDoubleMult}x)`,
+    };
+  }
+  if (starsCount === 1 && starSym?.starSingleMult) {
+    const payout = Math.max(1, Math.round(stake * starSym.starSingleMult));
+    return {
+      won: true,
+      payout,
+      reason: `1x ⭐ na linii wypłat (${starSym.starSingleMult}x)`,
+    };
+  }
+
+  return {
+    won: false,
+    payout: 0,
+    reason: 'Brak zwycięskiej kombinacji na środkowej linii',
+  };
+};
+
 const getRouletteColor = (num) => {
   if (num === 0) return 'green';
   return ROULETTE_RED_NUMBERS.has(num) ? 'red' : 'black';
@@ -391,9 +469,10 @@ const generateGameData = (card) => {
 export default function LottoScratch() {
   const { width, height } = useWindowSize();
   const rouletteTimerRef = useRef(null);
+  const slotsTimerRef = useRef(null);
 
   // STANY
-  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno, roulette
+  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno, roulette, slots
   
   // Auth
   const [usernameInput, setUsernameInput] = useState('');
@@ -436,6 +515,14 @@ export default function LottoScratch() {
   const [rouletteHistory, setRouletteHistory] = useState([]);
   const [rouletteStatusMsg, setRouletteStatusMsg] = useState('');
 
+  // Gra - JEDNORĘKI BANDYTA (stawki 2 zł - 1000 zł)
+  const [slotsGrid, setSlotsGrid] = useState(() => generateSlotGrid());
+  const [slotsStake, setSlotsStake] = useState(10);
+  const [slotsStakeInput, setSlotsStakeInput] = useState('10');
+  const [slotsSpinning, setSlotsSpinning] = useState(false);
+  const [slotsLastResult, setSlotsLastResult] = useState(null);
+  const [slotsStatusMsg, setSlotsStatusMsg] = useState('');
+
   // Modale
   const [transferTarget, setTransferTarget] = useState(null); 
   const [transferAmount, setTransferAmount] = useState('');
@@ -446,6 +533,9 @@ export default function LottoScratch() {
     return () => {
       if (rouletteTimerRef.current) {
         clearInterval(rouletteTimerRef.current);
+      }
+      if (slotsTimerRef.current) {
+        clearInterval(slotsTimerRef.current);
       }
     };
   }, []);
@@ -670,6 +760,114 @@ export default function LottoScratch() {
       setTimeout(() => {
         const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3'); audio.volume = 0.5; audio.play().catch(()=>{});
       }, 300);
+    }
+  };
+
+  // --- FUNKCJE JEDNORĘKIEGO BANDYTY ---
+  const selectSlotsPresetStake = (amt) => {
+    setSlotsStatusMsg('');
+    setSlotsStake(amt);
+    setSlotsStakeInput(String(amt));
+  };
+
+  const handleSlotsStakeInputChange = (val) => {
+    setSlotsStatusMsg('');
+    setSlotsStakeInput(val);
+    const parsed = parseInt(val, 10);
+    if (!Number.isNaN(parsed)) {
+      setSlotsStake(parsed);
+    }
+  };
+
+  const spinSlotMachine = async () => {
+    setSlotsStatusMsg('');
+    if (slotsSpinning) return;
+
+    const stakeValue = parseInt(slotsStakeInput, 10);
+    if (Number.isNaN(stakeValue) || stakeValue < SLOTS_MIN_STAKE || stakeValue > SLOTS_MAX_STAKE) {
+      setSlotsStatusMsg(`Stawka na automacie musi wynosić od ${SLOTS_MIN_STAKE} zł do ${SLOTS_MAX_STAKE} zł.`);
+      return;
+    }
+    setSlotsStake(stakeValue);
+
+    if (balance < stakeValue) {
+      setSlotsStatusMsg('Brak wystarczających środków na wspólnym koncie!');
+      return;
+    }
+
+    setSlotsSpinning(true);
+    setShowConfetti(false);
+
+    try {
+      const myRef = doc(db, 'casino_users', currentUser);
+      const mSnap = await getDoc(myRef);
+      if (!mSnap.exists() || mSnap.data().balance < stakeValue) {
+        setSlotsStatusMsg('Brak wystarczających środków na koncie!');
+        setSlotsSpinning(false);
+        return;
+      }
+
+      const balanceAfterStake = mSnap.data().balance - stakeValue;
+      await updateDoc(myRef, { balance: balanceAfterStake });
+
+      const finalGrid = generateSlotGrid();
+      let step = 0;
+
+      if (slotsTimerRef.current) clearInterval(slotsTimerRef.current);
+
+      slotsTimerRef.current = setInterval(async () => {
+        step += 1;
+        setSlotsGrid((prev) => {
+          const live = generateSlotGrid();
+          return [0, 1, 2].map((r) => [
+            step >= 10 ? finalGrid[r][0] : live[r][0],
+            step >= 15 ? finalGrid[r][1] : live[r][1],
+            step >= 20 ? finalGrid[r][2] : prev[r][2] ? live[r][2] : live[r][2],
+          ]);
+        });
+
+        if (step >= 20) {
+          clearInterval(slotsTimerRef.current);
+          slotsTimerRef.current = null;
+          setSlotsGrid(finalGrid);
+
+          const middleRow = [finalGrid[0][1], finalGrid[1][1], finalGrid[2][1]];
+          const outcome = evaluateSlotPayline(middleRow, stakeValue);
+
+          setSlotsLastResult({
+            middleRow,
+            stake: stakeValue,
+            won: outcome.won,
+            payout: outcome.payout,
+            reason: outcome.reason,
+          });
+
+          if (outcome.won && outcome.payout > 0) {
+            const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/09/audio_417ca36b2b.mp3');
+            audio.volume = 0.5;
+            audio.play().catch(() => {});
+            setShowConfetti(true);
+            try {
+              const latestSnap = await getDoc(myRef);
+              const currentBal = latestSnap.exists() ? latestSnap.data().balance : balanceAfterStake;
+              await updateDoc(myRef, { balance: currentBal + outcome.payout });
+            } catch (e) {
+              console.error('Błąd dopisania wygranej na automacie:', e);
+            }
+            setSlotsStatusMsg(`${outcome.reason} — Wygrywasz +${outcome.payout} zł!`);
+          } else {
+            const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3');
+            audio.volume = 0.4;
+            audio.play().catch(() => {});
+            setSlotsStatusMsg(`${outcome.reason} (stawka: ${stakeValue} zł).`);
+          }
+
+          setSlotsSpinning(false);
+        }
+      }, 75);
+    } catch (e) {
+      setSlotsSpinning(false);
+      setSlotsStatusMsg('Błąd podczas uruchamiania automatu.');
     }
   };
 
@@ -902,6 +1100,12 @@ export default function LottoScratch() {
     return Math.min(ROULETTE_MAX_STAKE, Math.max(ROULETTE_MIN_STAKE, parsed));
   })();
 
+  const validSlotsStakeForPreview = (() => {
+    const parsed = parseInt(slotsStakeInput, 10);
+    if (Number.isNaN(parsed)) return SLOTS_MIN_STAKE;
+    return Math.min(SLOTS_MAX_STAKE, Math.max(SLOTS_MIN_STAKE, parsed));
+  })();
+
   const displayedRouletteNum = rouletteSpinning
     ? roulettePreviewNum ?? 0
     : rouletteLastSpin
@@ -942,21 +1146,28 @@ export default function LottoScratch() {
       </div>
 
       {view === 'dashboard' && (
-        <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full mb-8">
-            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-lg sm:text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02]">
-              🎰 ZDRAPKI LOTTO
+        <div className="w-full max-w-3xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full mb-8">
+            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+              <span>🎰 ZDRAPKI</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-100/90 mt-1">Lotto</span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-lg sm:text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
-              <span>🎱 GRA KENO</span>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-950/90 mt-1">
-                Za {formatCountdown(kenoRemainingMs)} (co 1:30 min)
+            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+              <span>🎱 KENO</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-950/90 mt-1">
+                Za {formatCountdown(kenoRemainingMs)}
               </span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('roulette'); }} className="w-full bg-gradient-to-r from-red-600 to-rose-800 text-yellow-200 font-black text-lg sm:text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(225,29,72,0.4)] border border-red-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('roulette'); }} className="w-full bg-gradient-to-r from-red-600 to-rose-800 text-yellow-200 font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(225,29,72,0.4)] border border-red-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎡 RULETKA</span>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-yellow-200/90 mt-1">
-                Stawki {ROULETTE_MIN_STAKE}–{ROULETTE_MAX_STAKE} zł
+              <span className="text-[10px] font-bold uppercase tracking-wider text-yellow-200/90 mt-1">
+                {ROULETTE_MIN_STAKE}–{ROULETTE_MAX_STAKE} zł
+              </span>
+            </button>
+            <button onClick={() => { setShowConfetti(false); setView('slots'); }} className="w-full bg-gradient-to-r from-yellow-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(250,204,21,0.45)] border-2 border-yellow-200 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+              <span>🎰 BANDYTA</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-900 mt-1">
+                Slot 3x3 • Do 50x
               </span>
             </button>
           </div>
@@ -1036,6 +1247,213 @@ export default function LottoScratch() {
             <div className="flex gap-3">
               <button onClick={() => setLoanTarget(null)} className="flex-1 bg-slate-700 text-white font-bold py-3 rounded-xl">Anuluj</button>
               <button onClick={grantLoan} className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl">Udziel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GRA JEDNORĘKI BANDYTA (STAWKI 2 ZŁ - 1000 ZŁ) */}
+      {view === 'slots' && (
+        <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <button
+            onClick={() => { setShowConfetti(false); setView('dashboard'); }}
+            className="mb-4 bg-white/10 hover:bg-white/20 text-white/80 px-6 py-2 rounded-full font-bold uppercase tracking-widest text-[10px] transition-colors border border-white/20"
+          >
+            ← Wróć do Lobby
+          </button>
+
+          {/* Obudowa automatu */}
+          <div className="w-full bg-gradient-to-b from-amber-500 via-yellow-600 to-amber-800 p-1.5 rounded-[34px] shadow-[0_18px_50px_rgba(0,0,0,0.85)] border-2 border-yellow-200/80 mb-6">
+            <div className="w-full bg-slate-950/95 rounded-[28px] p-5 sm:p-6 border border-amber-300/40">
+              {/* Nagłówek automatu */}
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-amber-400/25 pb-4 mb-5">
+                <div>
+                  <div className="inline-flex items-center gap-2 bg-red-950/90 border border-red-500/50 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-1.5">
+                    <span>✨</span> VIP Świąteczny Automat <span>✨</span>
+                  </div>
+                  <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-amber-400 to-yellow-500 italic tracking-tight">
+                    JEDNORĘKI BANDYTA
+                  </h1>
+                  <p className="text-xs text-slate-300/80 font-mono">
+                    Środkowa linia wypłat • Stawki {SLOTS_MIN_STAKE}–{SLOTS_MAX_STAKE} zł • Wspólne konto
+                  </p>
+                </div>
+                <div className="bg-gradient-to-b from-slate-900 to-black border-2 border-amber-400/60 px-4 py-2.5 rounded-2xl text-center shadow-inner">
+                  <div className="text-[9px] uppercase tracking-widest text-amber-300/80 font-bold">
+                    {slotsSpinning ? 'Bębny w ruchu' : 'Max wygrana'}
+                  </div>
+                  <div className="text-xl font-black font-mono text-emerald-400">
+                    {validSlotsStakeForPreview * 50} zł
+                  </div>
+                </div>
+              </div>
+
+              {/* Okno bębnów 3x3 z linią wypłat */}
+              <div className="relative bg-gradient-to-b from-slate-900 via-[#07132b] to-slate-950 border-4 border-amber-500/70 rounded-2xl p-3 sm:p-4 mb-5 shadow-[inset_0_0_30px_rgba(0,0,0,0.9)]">
+                {/* Wskaźnik środkowej linii wypłat */}
+                <div className="hidden sm:flex items-center justify-between absolute left-1 right-1 top-1/2 -translate-y-1/2 pointer-events-none z-20">
+                  <span className="w-3.5 h-3.5 rounded-full bg-yellow-300 border-2 border-red-600 shadow-[0_0_10px_rgba(253,224,71,0.9)]"></span>
+                  <div className="flex-1 h-[2px] bg-gradient-to-r from-yellow-400/60 via-amber-300/80 to-yellow-400/60 mx-1"></div>
+                  <span className="w-3.5 h-3.5 rounded-full bg-yellow-300 border-2 border-red-600 shadow-[0_0_10px_rgba(253,224,71,0.9)]"></span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 relative z-10">
+                  {slotsGrid.map((row, rIdx) =>
+                    row.map((sym, cIdx) => {
+                      const isPayline = rIdx === 1;
+                      const isWinningPayline =
+                        isPayline && !slotsSpinning && slotsLastResult?.won;
+
+                      return (
+                        <div
+                          key={`${rIdx}-${cIdx}`}
+                          className={`h-20 sm:h-24 rounded-xl border-2 flex flex-col items-center justify-center transition-all select-none ${
+                            isWinningPayline
+                              ? 'bg-gradient-to-b from-emerald-500/30 to-amber-500/30 border-yellow-300 shadow-[0_0_18px_rgba(250,204,21,0.55)] scale-[1.02]'
+                              : isPayline
+                                ? `bg-gradient-to-b ${sym.accent} shadow-md`
+                                : 'bg-black/55 border-white/10 opacity-65'
+                          }`}
+                        >
+                          <span
+                            className={`text-3xl sm:text-4xl leading-none ${
+                              slotsSpinning ? 'animate-bounce' : ''
+                            }`}
+                          >
+                            {sym.icon}
+                          </span>
+                          {isPayline && (
+                            <span className="text-[9px] font-black uppercase tracking-wider text-yellow-200/90 mt-1">
+                              {sym.label}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Podsumowanie ostatniego obrotu */}
+              {slotsLastResult && !slotsSpinning && (
+                <div
+                  className={`rounded-2xl p-4 mb-5 border-2 ${
+                    slotsLastResult.won
+                      ? 'bg-emerald-950/70 border-emerald-400 text-emerald-100'
+                      : 'bg-slate-900/80 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+                    <span className="text-xs font-black uppercase tracking-widest">
+                      Linia: {slotsLastResult.middleRow.map((s) => s.icon).join(' ')}
+                    </span>
+                    <span className="text-xs font-mono font-bold text-slate-300">
+                      Stawka: {slotsLastResult.stake} zł
+                    </span>
+                  </div>
+                  {slotsLastResult.won ? (
+                    <div className="text-lg font-black text-yellow-300">
+                      WYGRANA: +{slotsLastResult.payout} zł (dopisna do wspólnego salda!)
+                    </div>
+                  ) : (
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      {slotsLastResult.reason}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tabela wypłat dla aktualnej stawki */}
+              <div className="bg-black/45 border border-white/10 rounded-2xl p-3.5 mb-5">
+                <div className="text-[10px] uppercase tracking-widest text-amber-300/90 font-bold mb-2">
+                  Tabela wypłat na środkowej linii (stawka {validSlotsStakeForPreview} zł)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                  {SLOT_SYMBOLS.map((sym) => (
+                    <div
+                      key={sym.id}
+                      className="bg-slate-900/90 border border-white/10 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-slate-200"
+                    >
+                      <span>
+                        3x {sym.icon} <span className="text-[10px] text-amber-300">({sym.mult3}x)</span>
+                      </span>
+                      <strong className="text-emerald-400">
+                        {Math.round(validSlotsStakeForPreview * sym.mult3)} zł
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+                <div className="text-[10px] font-mono text-yellow-200/80 mt-2">
+                  Bonus ⭐ na środkowej linii: 1x ⭐ ={' '}
+                  <strong>{Math.max(1, Math.round(validSlotsStakeForPreview * 0.5))} zł</strong> • 2x ⭐ ={' '}
+                  <strong>{validSlotsStakeForPreview * 2} zł</strong>
+                </div>
+              </div>
+
+              {/* Wybór stawki (2 zł - 1000 zł) i przycisk SPIN */}
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mr-1">
+                    Stawka ({SLOTS_MIN_STAKE}–{SLOTS_MAX_STAKE} zł):
+                  </span>
+                  {SLOTS_STAKES.map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      disabled={slotsSpinning}
+                      onClick={() => selectSlotsPresetStake(amt)}
+                      className={`px-3 py-1.5 rounded-xl font-black text-xs border transition-colors ${
+                        validSlotsStakeForPreview === amt
+                          ? 'bg-emerald-500 text-blue-950 border-emerald-300'
+                          : 'bg-black/50 text-white/80 border-white/15 hover:bg-white/10 disabled:opacity-40'
+                      }`}
+                    >
+                      {amt} zł
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 bg-black/50 border border-white/15 rounded-2xl px-3 py-2">
+                    <label
+                      htmlFor="slots-stake-input"
+                      className="text-[10px] uppercase tracking-widest text-slate-300 font-bold whitespace-nowrap"
+                    >
+                      Własna stawka:
+                    </label>
+                    <input
+                      id="slots-stake-input"
+                      type="number"
+                      min={SLOTS_MIN_STAKE}
+                      max={SLOTS_MAX_STAKE}
+                      value={slotsStakeInput}
+                      disabled={slotsSpinning}
+                      onChange={(e) => handleSlotsStakeInputChange(e.target.value)}
+                      className="w-24 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-1.5 text-white font-black text-sm text-center"
+                    />
+                    <span className="text-xs font-bold text-yellow-300">zł</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={spinSlotMachine}
+                    disabled={slotsSpinning || balance < validSlotsStakeForPreview}
+                    className={`py-3.5 px-7 rounded-2xl font-black text-sm uppercase tracking-widest transition-all border-2 ${
+                      !slotsSpinning && balance >= validSlotsStakeForPreview
+                        ? 'bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-500 hover:brightness-105 text-slate-950 border-yellow-100 shadow-[0_0_24px_rgba(250,204,21,0.5)]'
+                        : 'bg-black/50 text-white/30 border-white/10 cursor-not-allowed'
+                    }`}
+                  >
+                    {slotsSpinning ? 'Kręcenie...' : `SPIN za ${validSlotsStakeForPreview} zł`}
+                  </button>
+                </div>
+              </div>
+
+              {slotsStatusMsg && (
+                <p className="mt-4 text-center text-xs font-bold text-yellow-300 bg-black/50 border border-yellow-500/30 rounded-xl py-2.5 px-4">
+                  {slotsStatusMsg}
+                </p>
+              )}
             </div>
           </div>
         </div>
