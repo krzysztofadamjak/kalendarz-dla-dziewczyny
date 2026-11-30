@@ -42,16 +42,55 @@ const SLOT_SYMBOLS = [
   { id: 'star', icon: '⭐', label: 'Gwiazdki', mult3: 15, starSingleMult: 0.5, starDoubleMult: 2, accent: 'from-amber-400/30 to-yellow-600/30 border-yellow-200/70' },
 ];
 
+// --- KONFIGURACJA SEJFU / ZŁAMANIA SZYFRU (STAWKI 2 ZŁ - 1000 ZŁ) ---
+const SAFE_MIN_STAKE = 2;
+const SAFE_MAX_STAKE = 1000;
+const SAFE_STAKES = [2, 5, 10, 20, 50, 100, 250, 500, 1000];
+const SAFE_CODE_LENGTH = 4;
+const SAFE_MAX_ATTEMPTS = 6;
+const SAFE_DIGITS = [1, 2, 3, 4, 5, 6];
+const SAFE_MULTIPLIERS_BY_ATTEMPT = {
+  1: 10,
+  2: 6,
+  3: 4,
+  4: 3,
+  5: 2.2,
+  6: 1.5,
+};
+
+const generateSecretSafeCode = () => {
+  const pool = [...SAFE_DIGITS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, SAFE_CODE_LENGTH);
+};
+
+const evaluateSafeGuess = (secret, guess) => {
+  let exact = 0;
+  let misplaced = 0;
+
+  for (let i = 0; i < SAFE_CODE_LENGTH; i++) {
+    if (guess[i] === secret[i]) {
+      exact += 1;
+    } else if (secret.includes(guess[i])) {
+      misplaced += 1;
+    }
+  }
+
+  return { exact, misplaced };
+};
+
 const pickRandomSlotSymbol = () => {
-  // Ważone losowanie: rzadsze wysokie symbole, częstsze świąteczne
   const weights = [
-    { sym: SLOT_SYMBOLS[0], w: 4 },  // 7️⃣
-    { sym: SLOT_SYMBOLS[1], w: 8 },  // 💎
-    { sym: SLOT_SYMBOLS[2], w: 14 }, // 🔔
-    { sym: SLOT_SYMBOLS[3], w: 18 }, // 🎁
-    { sym: SLOT_SYMBOLS[4], w: 22 }, // 🎄
-    { sym: SLOT_SYMBOLS[5], w: 22 }, // 🎅
-    { sym: SLOT_SYMBOLS[6], w: 12 }, // ⭐
+    { sym: SLOT_SYMBOLS[0], w: 4 },
+    { sym: SLOT_SYMBOLS[1], w: 8 },
+    { sym: SLOT_SYMBOLS[2], w: 14 },
+    { sym: SLOT_SYMBOLS[3], w: 18 },
+    { sym: SLOT_SYMBOLS[4], w: 22 },
+    { sym: SLOT_SYMBOLS[5], w: 22 },
+    { sym: SLOT_SYMBOLS[6], w: 12 },
   ];
   const total = weights.reduce((acc, item) => acc + item.w, 0);
   let r = Math.random() * total;
@@ -71,7 +110,6 @@ const generateSlotGrid = () => [
 const evaluateSlotPayline = (middleRow, stake) => {
   const [c0, c1, c2] = middleRow;
 
-  // 3 identyczne symbole na środkowej linii
   if (c0.id === c1.id && c1.id === c2.id) {
     return {
       won: true,
@@ -80,7 +118,6 @@ const evaluateSlotPayline = (middleRow, stake) => {
     };
   }
 
-  // Liczenie gwiazdek ⭐ na środkowej linii
   const starsCount = middleRow.filter((s) => s.id === 'star').length;
   const starSym = SLOT_SYMBOLS.find((s) => s.id === 'star');
   if (starsCount === 2 && starSym?.starDoubleMult) {
@@ -472,7 +509,7 @@ export default function LottoScratch() {
   const slotsTimerRef = useRef(null);
 
   // STANY
-  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno, roulette, slots
+  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno, roulette, slots, safe
   
   // Auth
   const [usernameInput, setUsernameInput] = useState('');
@@ -505,7 +542,7 @@ export default function LottoScratch() {
   const [kenoStatusMsg, setKenoStatusMsg] = useState('');
 
   // Gra - RULETKA (stawki 2 zł - 1000 zł)
-  const [rouletteBetType, setRouletteBetType] = useState('red'); // red, black, even, odd, low, high, number
+  const [rouletteBetType, setRouletteBetType] = useState('red');
   const [rouletteBetNumber, setRouletteBetNumber] = useState(7);
   const [rouletteStake, setRouletteStake] = useState(10);
   const [rouletteStakeInput, setRouletteStakeInput] = useState('10');
@@ -522,6 +559,14 @@ export default function LottoScratch() {
   const [slotsSpinning, setSlotsSpinning] = useState(false);
   const [slotsLastResult, setSlotsLastResult] = useState(null);
   const [slotsStatusMsg, setSlotsStatusMsg] = useState('');
+
+  // Gra - SEJF / ZŁAMANIE SZYFRU (stawki 2 zł - 1000 zł)
+  const [safeStake, setSafeStake] = useState(10);
+  const [safeStakeInput, setSafeStakeInput] = useState('10');
+  const [safeActiveSession, setSafeActiveSession] = useState(null); // { secret, stake, guesses: [{ code, exact, misplaced }] }
+  const [safeCurrentGuess, setSafeCurrentGuess] = useState([]); // tablica do 4 cyfr 1..6
+  const [safeLastOutcome, setSafeLastOutcome] = useState(null);
+  const [safeStatusMsg, setSafeStatusMsg] = useState('');
 
   // Modale
   const [transferTarget, setTransferTarget] = useState(null); 
@@ -763,6 +808,152 @@ export default function LottoScratch() {
     }
   };
 
+  // --- FUNKCJE SEJFU / ZŁAMANIA SZYFRU ---
+  const selectSafePresetStake = (amt) => {
+    setSafeStatusMsg('');
+    setSafeStake(amt);
+    setSafeStakeInput(String(amt));
+  };
+
+  const handleSafeStakeInputChange = (val) => {
+    setSafeStatusMsg('');
+    setSafeStakeInput(val);
+    const parsed = parseInt(val, 10);
+    if (!Number.isNaN(parsed)) {
+      setSafeStake(parsed);
+    }
+  };
+
+  const startSafeSession = async () => {
+    setSafeStatusMsg('');
+    if (safeActiveSession) return;
+
+    const stakeValue = parseInt(safeStakeInput, 10);
+    if (Number.isNaN(stakeValue) || stakeValue < SAFE_MIN_STAKE || stakeValue > SAFE_MAX_STAKE) {
+      setSafeStatusMsg(`Stawka otwarcia sejfu musi wynosić od ${SAFE_MIN_STAKE} zł do ${SAFE_MAX_STAKE} zł.`);
+      return;
+    }
+    setSafeStake(stakeValue);
+
+    if (balance < stakeValue) {
+      setSafeStatusMsg('Brak wystarczających środków na wspólnym koncie!');
+      return;
+    }
+
+    try {
+      const myRef = doc(db, 'casino_users', currentUser);
+      const mSnap = await getDoc(myRef);
+      if (!mSnap.exists() || mSnap.data().balance < stakeValue) {
+        setSafeStatusMsg('Brak wystarczających środków na koncie!');
+        return;
+      }
+
+      await updateDoc(myRef, { balance: mSnap.data().balance - stakeValue });
+      setShowConfetti(false);
+      setSafeLastOutcome(null);
+      setSafeCurrentGuess([]);
+      setSafeActiveSession({
+        secret: generateSecretSafeCode(),
+        stake: stakeValue,
+        guesses: [],
+      });
+      setSafeStatusMsg(`Sejf uzbrojony za ${stakeValue} zł! Wpisz 4 różne cyfry (1–6) i zatwierdź próbę.`);
+    } catch (e) {
+      setSafeStatusMsg('Błąd podczas otwierania sesji sejfu.');
+    }
+  };
+
+  const appendSafeDigit = (digit) => {
+    setSafeStatusMsg('');
+    if (!safeActiveSession) return;
+    if (safeCurrentGuess.length >= SAFE_CODE_LENGTH) return;
+    if (safeCurrentGuess.includes(digit)) {
+      setSafeStatusMsg('Każda cyfra w szyfrze (1–6) występuje tylko raz.');
+      return;
+    }
+    setSafeCurrentGuess((prev) => [...prev, digit]);
+  };
+
+  const removeLastSafeDigit = () => {
+    setSafeStatusMsg('');
+    setSafeCurrentGuess((prev) => prev.slice(0, -1));
+  };
+
+  const submitSafeGuess = async () => {
+    setSafeStatusMsg('');
+    if (!safeActiveSession) return;
+    if (safeCurrentGuess.length !== SAFE_CODE_LENGTH) {
+      setSafeStatusMsg(`Wpisz pełny ${SAFE_CODE_LENGTH}-cyfrowy kod przed sprawdzeniem.`);
+      return;
+    }
+
+    const attemptNumber = safeActiveSession.guesses.length + 1;
+    const { exact, misplaced } = evaluateSafeGuess(safeActiveSession.secret, safeCurrentGuess);
+    const nextGuesses = [
+      ...safeActiveSession.guesses,
+      { code: [...safeCurrentGuess], exact, misplaced, attempt: attemptNumber },
+    ];
+
+    setSafeCurrentGuess([]);
+
+    if (exact === SAFE_CODE_LENGTH) {
+      const mult = SAFE_MULTIPLIERS_BY_ATTEMPT[attemptNumber] || 1.5;
+      const payout = Math.round(safeActiveSession.stake * mult);
+      setSafeActiveSession(null);
+      setSafeLastOutcome({
+        cracked: true,
+        secret: safeActiveSession.secret,
+        attemptsUsed: attemptNumber,
+        mult,
+        stake: safeActiveSession.stake,
+        payout,
+      });
+
+      const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/09/audio_417ca36b2b.mp3');
+      audio.volume = 0.5;
+      audio.play().catch(() => {});
+      setShowConfetti(true);
+
+      try {
+        const myRef = doc(db, 'casino_users', currentUser);
+        const mSnap = await getDoc(myRef);
+        if (mSnap.exists()) {
+          await updateDoc(myRef, { balance: mSnap.data().balance + payout });
+        }
+      } catch (e) {
+        console.error('Błąd wypłaty za złamanie sejfu:', e);
+      }
+      setSafeStatusMsg(`Zamek puścił w ${attemptNumber}. próbie (${mult}x)! Wypłacono +${payout} zł!`);
+      return;
+    }
+
+    if (attemptNumber >= SAFE_MAX_ATTEMPTS) {
+      setSafeActiveSession(null);
+      setSafeLastOutcome({
+        cracked: false,
+        secret: safeActiveSession.secret,
+        attemptsUsed: attemptNumber,
+        mult: 0,
+        stake: safeActiveSession.stake,
+        payout: 0,
+      });
+
+      const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3');
+      audio.volume = 0.4;
+      audio.play().catch(() => {});
+      setSafeStatusMsg(`Alarm zablokował sejf po ${SAFE_MAX_ATTEMPTS} próbach. Kod to: ${safeActiveSession.secret.join(' ')}.`);
+      return;
+    }
+
+    setSafeActiveSession({
+      ...safeActiveSession,
+      guesses: nextGuesses,
+    });
+    setSafeStatusMsg(
+      `Próba ${attemptNumber}/${SAFE_MAX_ATTEMPTS}: na miejscu ${exact}, w szyfrze (inne miejsce) ${misplaced}.`
+    );
+  };
+
   // --- FUNKCJE JEDNORĘKIEGO BANDYTY ---
   const selectSlotsPresetStake = (amt) => {
     setSlotsStatusMsg('');
@@ -918,7 +1109,7 @@ export default function LottoScratch() {
       const balanceAfterStake = mSnap.data().balance - stakeValue;
       await updateDoc(myRef, { balance: balanceAfterStake });
 
-      const finalNum = Math.floor(Math.random() * 37); // 0..36
+      const finalNum = Math.floor(Math.random() * 37);
       let step = 0;
 
       if (rouletteTimerRef.current) clearInterval(rouletteTimerRef.current);
@@ -1106,6 +1297,12 @@ export default function LottoScratch() {
     return Math.min(SLOTS_MAX_STAKE, Math.max(SLOTS_MIN_STAKE, parsed));
   })();
 
+  const validSafeStakeForPreview = (() => {
+    const parsed = parseInt(safeStakeInput, 10);
+    if (Number.isNaN(parsed)) return SAFE_MIN_STAKE;
+    return Math.min(SAFE_MAX_STAKE, Math.max(SAFE_MIN_STAKE, parsed));
+  })();
+
   const displayedRouletteNum = rouletteSpinning
     ? roulettePreviewNum ?? 0
     : rouletteLastSpin
@@ -1123,6 +1320,10 @@ export default function LottoScratch() {
     { id: 'low', label: '1–18 (2x)', activeClass: 'bg-emerald-500 text-blue-950 border-emerald-200' },
     { id: 'high', label: '19–36 (2x)', activeClass: 'bg-emerald-500 text-blue-950 border-emerald-200' },
   ];
+
+  const activeSafeStake = safeActiveSession ? safeActiveSession.stake : validSafeStakeForPreview;
+  const nextSafeAttemptNumber = safeActiveSession ? safeActiveSession.guesses.length + 1 : 1;
+  const nextSafeMultiplier = SAFE_MULTIPLIERS_BY_ATTEMPT[nextSafeAttemptNumber] || 1.5;
 
   return (
     <div className="min-h-screen bg-[#001738] flex flex-col items-center relative overflow-x-hidden font-sans pb-12">
@@ -1146,28 +1347,34 @@ export default function LottoScratch() {
       </div>
 
       {view === 'dashboard' && (
-        <div className="w-full max-w-3xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full mb-8">
-            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+        <div className="w-full max-w-4xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 w-full mb-8">
+            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎰 ZDRAPKI</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-100/90 mt-1">Lotto</span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎱 KENO</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-950/90 mt-1">
                 Za {formatCountdown(kenoRemainingMs)}
               </span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('roulette'); }} className="w-full bg-gradient-to-r from-red-600 to-rose-800 text-yellow-200 font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(225,29,72,0.4)] border border-red-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('roulette'); }} className="w-full bg-gradient-to-r from-red-600 to-rose-800 text-yellow-200 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(225,29,72,0.4)] border border-red-400 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎡 RULETKA</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-yellow-200/90 mt-1">
                 {ROULETTE_MIN_STAKE}–{ROULETTE_MAX_STAKE} zł
               </span>
             </button>
-            <button onClick={() => { setShowConfetti(false); setView('slots'); }} className="w-full bg-gradient-to-r from-yellow-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-base sm:text-lg py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(250,204,21,0.45)] border-2 border-yellow-200 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+            <button onClick={() => { setShowConfetti(false); setView('slots'); }} className="w-full bg-gradient-to-r from-yellow-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(250,204,21,0.45)] border-2 border-yellow-200 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎰 BANDYTA</span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-900 mt-1">
                 Slot 3x3 • Do 50x
+              </span>
+            </button>
+            <button onClick={() => { setShowConfetti(false); setView('safe'); }} className="w-full bg-gradient-to-r from-slate-700 via-slate-800 to-zinc-900 text-amber-200 font-black text-base py-5 px-3 rounded-3xl shadow-[0_10px_30px_rgba(15,23,42,0.7)] border-2 border-amber-500/50 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+              <span>🔐 SEJF</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90 mt-1">
+                Kod 4 cyfry • Do 10x
               </span>
             </button>
           </div>
@@ -1252,6 +1459,269 @@ export default function LottoScratch() {
         </div>
       )}
 
+      {/* GRA SEJF / ZŁAMANIE SZYFRU (STAWKI 2 ZŁ - 1000 ZŁ) */}
+      {view === 'safe' && (
+        <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <button
+            onClick={() => { setShowConfetti(false); setView('dashboard'); }}
+            className="mb-4 bg-white/10 hover:bg-white/20 text-white/80 px-6 py-2 rounded-full font-bold uppercase tracking-widest text-[10px] transition-colors border border-white/20"
+          >
+            ← Wróć do Lobby
+          </button>
+
+          <div className="w-full bg-gradient-to-b from-slate-700 via-slate-800 to-zinc-900 p-1.5 rounded-[34px] shadow-[0_18px_50px_rgba(0,0,0,0.85)] border-2 border-amber-400/60 mb-6">
+            <div className="w-full bg-slate-950/95 rounded-[28px] p-5 sm:p-6 border border-white/10">
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-white/10 pb-4 mb-5">
+                <div>
+                  <div className="inline-flex items-center gap-2 bg-amber-950/80 border border-amber-500/40 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-1.5">
+                    <span>🔐</span> Logika i Dedukcja • {SAFE_MAX_ATTEMPTS} Próby
+                  </div>
+                  <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 italic">
+                    SEJF: ZŁAMANIE SZYFRU
+                  </h1>
+                  <p className="text-xs text-slate-300/80 font-mono">
+                    4 różne cyfry (1–6) • Stawki {SAFE_MIN_STAKE}–{SAFE_MAX_STAKE} zł • Wspólne konto
+                  </p>
+                </div>
+
+                <div className="bg-black/60 border-2 border-amber-400/50 px-4 py-2.5 rounded-2xl text-center">
+                  <div className="text-[9px] uppercase tracking-widest text-amber-300/80 font-bold">
+                    {safeActiveSession ? `Próba ${nextSafeAttemptNumber}/${SAFE_MAX_ATTEMPTS}` : 'Mnożnik (1. próba)'}
+                  </div>
+                  <div className="text-xl font-black font-mono text-emerald-400">
+                    {safeActiveSession
+                      ? `${nextSafeMultiplier}x (${Math.round(activeSafeStake * nextSafeMultiplier)} zł)`
+                      : `${SAFE_MULTIPLIERS_BY_ATTEMPT[1]}x (${validSafeStakeForPreview * SAFE_MULTIPLIERS_BY_ATTEMPT[1]} zł)`}
+                  </div>
+                </div>
+              </div>
+
+              {/* Wynik zakończonej sesji sejfu */}
+              {safeLastOutcome && !safeActiveSession && (
+                <div
+                  className={`rounded-2xl p-4 mb-5 border-2 ${
+                    safeLastOutcome.cracked
+                      ? 'bg-emerald-950/70 border-emerald-400 text-emerald-100'
+                      : 'bg-red-950/60 border-red-500/60 text-red-100'
+                  }`}
+                >
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+                    <span className="text-xs font-black uppercase tracking-widest">
+                      {safeLastOutcome.cracked
+                        ? `Sejf otwarty w ${safeLastOutcome.attemptsUsed}. próbie!`
+                        : `Sejf zablokowany po ${safeLastOutcome.attemptsUsed} próbach`}
+                    </span>
+                    <span className="text-xs font-mono font-bold">
+                      Kod: {safeLastOutcome.secret.join(' ')}
+                    </span>
+                  </div>
+                  {safeLastOutcome.cracked ? (
+                    <div className="text-lg font-black text-yellow-300">
+                      WYGRANA: +{safeLastOutcome.payout} zł ({safeLastOutcome.mult}x ze stawki {safeLastOutcome.stake} zł)
+                    </div>
+                  ) : (
+                    <div className="text-xs font-bold uppercase tracking-wider text-red-300">
+                      Nie udało się złamać szyfru (stawka: {safeLastOutcome.stake} zł)
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Aktywna sesja łamania szyfru */}
+              {safeActiveSession ? (
+                <>
+                  {/* 4 okienka wpisywanego kodu */}
+                  <div className="bg-black/50 border border-amber-400/30 rounded-2xl p-4 mb-4">
+                    <div className="flex justify-between items-center mb-3">
+                      <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">
+                        Wpisz 4 różne cyfry (1–6) • Próba {nextSafeAttemptNumber} z {SAFE_MAX_ATTEMPTS}
+                      </span>
+                      <span className="text-[10px] font-mono text-emerald-300 font-bold">
+                        Za ten ruch: {nextSafeMultiplier}x = {Math.round(activeSafeStake * nextSafeMultiplier)} zł
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2.5 mb-4">
+                      {Array.from({ length: SAFE_CODE_LENGTH }, (_, idx) => {
+                        const d = safeCurrentGuess[idx];
+                        return (
+                          <div
+                            key={idx}
+                            className={`h-14 rounded-xl border-2 flex items-center justify-center text-2xl font-black font-mono ${
+                              typeof d === 'number'
+                                ? 'bg-amber-400/20 border-amber-300 text-yellow-200 shadow-inner'
+                                : 'bg-slate-900/90 border-white/15 text-slate-600'
+                            }`}
+                          >
+                            {typeof d === 'number' ? d : '•'}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Klawiatura cyfr 1-6 */}
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-3">
+                      {SAFE_DIGITS.map((digit) => {
+                        const alreadyUsed = safeCurrentGuess.includes(digit);
+                        return (
+                          <button
+                            key={digit}
+                            type="button"
+                            disabled={alreadyUsed || safeCurrentGuess.length >= SAFE_CODE_LENGTH}
+                            onClick={() => appendSafeDigit(digit)}
+                            className={`h-11 rounded-xl font-black text-base border transition-all ${
+                              alreadyUsed
+                                ? 'bg-amber-500/20 text-amber-200/50 border-amber-400/30 cursor-not-allowed'
+                                : 'bg-slate-800 hover:bg-slate-700 text-white border-white/20 disabled:opacity-40'
+                            }`}
+                          >
+                            {digit}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={removeLastSafeDigit}
+                        disabled={safeCurrentGuess.length === 0}
+                        className="flex-1 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-200 font-bold py-2.5 rounded-xl text-xs uppercase tracking-wider border border-white/15"
+                      >
+                        ← Cofnij cyfrę
+                      </button>
+                      <button
+                        type="button"
+                        onClick={submitSafeGuess}
+                        disabled={safeCurrentGuess.length !== SAFE_CODE_LENGTH}
+                        className={`flex-[2] font-black py-2.5 rounded-xl text-xs uppercase tracking-widest border-2 transition-all ${
+                          safeCurrentGuess.length === SAFE_CODE_LENGTH
+                            ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.4)]'
+                            : 'bg-black/50 text-white/30 border-white/10 cursor-not-allowed'
+                        }`}
+                      >
+                        Sprawdź kod
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Historia prób w bieżącym sejfie */}
+                  <div className="bg-black/40 border border-white/10 rounded-2xl p-3.5">
+                    <div className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mb-2">
+                      Dziennik prób ({safeActiveSession.guesses.length}/{SAFE_MAX_ATTEMPTS})
+                    </div>
+                    {safeActiveSession.guesses.length === 0 ? (
+                      <p className="text-xs text-slate-400 font-mono">
+                        Brak prób. Po każdej próbie zobaczysz, ile cyfr jest na dobrym miejscu, a ile w szyfrze na złym.
+                      </p>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {safeActiveSession.guesses.map((g) => (
+                          <div
+                            key={g.attempt}
+                            className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono"
+                          >
+                            <span className="text-slate-400 font-bold">#{g.attempt}</span>
+                            <span className="text-base font-black tracking-widest text-yellow-300">
+                              {g.code.join(' ')}
+                            </span>
+                            <span className="text-emerald-300 font-bold">
+                              Na miejscu: {g.exact}
+                            </span>
+                            <span className="text-amber-300 font-bold">
+                              W szyfrze: {g.misplaced}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                /* Wybór stawki (2 zł - 1000 zł) i otwarcie nowego sejfu */
+                <div className="flex flex-col gap-4">
+                  <div className="bg-black/40 border border-white/10 rounded-2xl p-3.5 text-xs font-mono text-slate-200">
+                    <div className="text-[10px] uppercase tracking-widest text-amber-300 font-bold mb-1.5">
+                      Mnożniki za złamanie szyfru (stawka {validSafeStakeForPreview} zł)
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      {Object.entries(SAFE_MULTIPLIERS_BY_ATTEMPT).map(([att, mult]) => (
+                        <span
+                          key={att}
+                          className="bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1"
+                        >
+                          {att}. próba: <strong className="text-emerald-400">{Math.round(validSafeStakeForPreview * mult)} zł</strong> ({mult}x)
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mr-1">
+                      Stawka ({SAFE_MIN_STAKE}–{SAFE_MAX_STAKE} zł):
+                    </span>
+                    {SAFE_STAKES.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => selectSafePresetStake(amt)}
+                        className={`px-3 py-1.5 rounded-xl font-black text-xs border transition-colors ${
+                          validSafeStakeForPreview === amt
+                            ? 'bg-emerald-500 text-blue-950 border-emerald-300'
+                            : 'bg-black/50 text-white/80 border-white/15 hover:bg-white/10'
+                        }`}
+                      >
+                        {amt} zł
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 bg-black/50 border border-white/15 rounded-2xl px-3 py-2">
+                      <label
+                        htmlFor="safe-stake-input"
+                        className="text-[10px] uppercase tracking-widest text-slate-300 font-bold whitespace-nowrap"
+                      >
+                        Własna stawka:
+                      </label>
+                      <input
+                        id="safe-stake-input"
+                        type="number"
+                        min={SAFE_MIN_STAKE}
+                        max={SAFE_MAX_STAKE}
+                        value={safeStakeInput}
+                        onChange={(e) => handleSafeStakeInputChange(e.target.value)}
+                        className="w-24 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-1.5 text-white font-black text-sm text-center"
+                      />
+                      <span className="text-xs font-bold text-yellow-300">zł</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={startSafeSession}
+                      disabled={balance < validSafeStakeForPreview}
+                      className={`py-3.5 px-6 rounded-2xl font-black text-sm uppercase tracking-widest transition-all border-2 ${
+                        balance >= validSafeStakeForPreview
+                          ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-200 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
+                          : 'bg-black/50 text-white/30 border-white/10 cursor-not-allowed'
+                      }`}
+                    >
+                      Otwórz sejf za {validSafeStakeForPreview} zł
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {safeStatusMsg && (
+                <p className="mt-4 text-center text-xs font-bold text-yellow-300 bg-black/50 border border-yellow-500/30 rounded-xl py-2.5 px-4">
+                  {safeStatusMsg}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* GRA JEDNORĘKI BANDYTA (STAWKI 2 ZŁ - 1000 ZŁ) */}
       {view === 'slots' && (
         <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
@@ -1262,10 +1732,8 @@ export default function LottoScratch() {
             ← Wróć do Lobby
           </button>
 
-          {/* Obudowa automatu */}
           <div className="w-full bg-gradient-to-b from-amber-500 via-yellow-600 to-amber-800 p-1.5 rounded-[34px] shadow-[0_18px_50px_rgba(0,0,0,0.85)] border-2 border-yellow-200/80 mb-6">
             <div className="w-full bg-slate-950/95 rounded-[28px] p-5 sm:p-6 border border-amber-300/40">
-              {/* Nagłówek automatu */}
               <div className="flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-amber-400/25 pb-4 mb-5">
                 <div>
                   <div className="inline-flex items-center gap-2 bg-red-950/90 border border-red-500/50 text-amber-300 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-1.5">
@@ -1288,9 +1756,7 @@ export default function LottoScratch() {
                 </div>
               </div>
 
-              {/* Okno bębnów 3x3 z linią wypłat */}
               <div className="relative bg-gradient-to-b from-slate-900 via-[#07132b] to-slate-950 border-4 border-amber-500/70 rounded-2xl p-3 sm:p-4 mb-5 shadow-[inset_0_0_30px_rgba(0,0,0,0.9)]">
-                {/* Wskaźnik środkowej linii wypłat */}
                 <div className="hidden sm:flex items-center justify-between absolute left-1 right-1 top-1/2 -translate-y-1/2 pointer-events-none z-20">
                   <span className="w-3.5 h-3.5 rounded-full bg-yellow-300 border-2 border-red-600 shadow-[0_0_10px_rgba(253,224,71,0.9)]"></span>
                   <div className="flex-1 h-[2px] bg-gradient-to-r from-yellow-400/60 via-amber-300/80 to-yellow-400/60 mx-1"></div>
@@ -1334,7 +1800,6 @@ export default function LottoScratch() {
                 </div>
               </div>
 
-              {/* Podsumowanie ostatniego obrotu */}
               {slotsLastResult && !slotsSpinning && (
                 <div
                   className={`rounded-2xl p-4 mb-5 border-2 ${
@@ -1363,7 +1828,6 @@ export default function LottoScratch() {
                 </div>
               )}
 
-              {/* Tabela wypłat dla aktualnej stawki */}
               <div className="bg-black/45 border border-white/10 rounded-2xl p-3.5 mb-5">
                 <div className="text-[10px] uppercase tracking-widest text-amber-300/90 font-bold mb-2">
                   Tabela wypłat na środkowej linii (stawka {validSlotsStakeForPreview} zł)
@@ -1390,7 +1854,6 @@ export default function LottoScratch() {
                 </div>
               </div>
 
-              {/* Wybór stawki (2 zł - 1000 zł) i przycisk SPIN */}
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mr-1">
@@ -1499,7 +1962,6 @@ export default function LottoScratch() {
               </div>
             </div>
 
-            {/* Ostatni spin */}
             {rouletteLastSpin && !rouletteSpinning && (
               <div
                 className={`rounded-2xl p-4 mb-5 border-2 ${
@@ -1526,7 +1988,6 @@ export default function LottoScratch() {
               </div>
             )}
 
-            {/* Szybkie zakłady 2x */}
             <div className="mb-4">
               <div className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold mb-2">
                 Wybierz rodzaj zakładu:
@@ -1552,7 +2013,6 @@ export default function LottoScratch() {
                 })}
               </div>
 
-              {/* Zakład na konkretny numer 0-36 (36x) */}
               <div className="bg-black/35 border border-white/10 rounded-2xl p-3">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-[10px] uppercase tracking-widest text-yellow-300 font-bold">
@@ -1598,7 +2058,6 @@ export default function LottoScratch() {
               </div>
             </div>
 
-            {/* Stawki 2 zł - 1000 zł */}
             <div className="flex flex-col gap-4 mb-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold mr-1">
@@ -1660,7 +2119,6 @@ export default function LottoScratch() {
               </p>
             )}
 
-            {/* Historia ostatnich spinów */}
             {rouletteHistory.length > 0 && (
               <div className="mt-5 pt-4 border-t border-white/10">
                 <div className="text-[10px] uppercase tracking-widest text-blue-200/70 font-bold mb-2">
@@ -1714,7 +2172,6 @@ export default function LottoScratch() {
               </div>
             </div>
 
-            {/* Ostatnie losowanie */}
             <div className="bg-black/40 border border-white/10 rounded-2xl p-4 mb-5">
               <div className="text-[10px] uppercase tracking-widest text-blue-200/70 font-bold mb-2">
                 Ostatnie losowanie (20 liczb z puli 1–70)
@@ -1731,7 +2188,6 @@ export default function LottoScratch() {
               </div>
             </div>
 
-            {/* Wynik rozliczonego kuponu */}
             {kenoLastResult && (
               <div
                 className={`rounded-2xl p-4 mb-5 border-2 ${
@@ -1766,7 +2222,6 @@ export default function LottoScratch() {
               </div>
             )}
 
-            {/* Aktywny kupon oczekujący na losowanie */}
             {kenoActiveTicket && (
               <div className="bg-amber-500/15 border-2 border-amber-400 rounded-2xl p-4 mb-5 text-amber-100">
                 <div className="flex justify-between items-center mb-2">
@@ -1781,7 +2236,6 @@ export default function LottoScratch() {
               </div>
             )}
 
-            {/* Siatka 1..70 */}
             <div className="flex justify-between items-center mb-2">
               <span className="text-xs font-bold uppercase tracking-wider text-blue-200">
                 Wybrane: {kenoSelectedNumbers.length}/{KENO_MAX_PICKS}
@@ -1827,7 +2281,6 @@ export default function LottoScratch() {
               })}
             </div>
 
-            {/* Tabela wypłat dla aktualnej liczby typowanych liczb */}
             {kenoSelectedNumbers.length > 0 && (
               <div className="bg-black/35 border border-white/10 rounded-xl p-3 mb-5">
                 <div className="text-[10px] uppercase tracking-widest text-yellow-300/90 font-bold mb-2">
@@ -1848,7 +2301,6 @@ export default function LottoScratch() {
               </div>
             )}
 
-            {/* Wybór stawki (2 zł - 1000 zł) i wysłanie kuponu */}
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold mr-1">
