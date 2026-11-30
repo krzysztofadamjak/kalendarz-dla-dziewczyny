@@ -11,6 +11,69 @@ import {
   query, addDoc, getDocs, deleteDoc, where 
 } from 'firebase/firestore';
 
+// --- KONFIGURACJA KENO (LOSOWANIA CO 4 MINUTY, STAWKI 2 ZŁ - 1000 ZŁ) ---
+const KENO_DRAW_INTERVAL_MS = 4 * 60 * 1000; // 4 minuty = 240 000 ms
+const KENO_POOL_SIZE = 70; // Liczby 1..70
+const KENO_DRAW_COUNT = 20; // Losowane 20 liczb w każdej rundzie
+const KENO_MAX_PICKS = 10; // Maksymalnie 10 typowanych liczb na kuponie
+const KENO_MIN_STAKE = 2;
+const KENO_MAX_STAKE = 1000;
+const KENO_STAKES = [2, 5, 10, 20, 50, 100, 250, 500, 1000];
+
+// Mnożniki wygranej: [liczba_typowanych][liczba_trafień]
+const KENO_PAYOUT_TABLE = {
+  1: { 0: 0, 1: 2.5 },
+  2: { 0: 0, 1: 1, 2: 6 },
+  3: { 0: 0, 1: 0, 2: 2.5, 3: 18 },
+  4: { 0: 0, 1: 0, 2: 1.5, 3: 6, 4: 45 },
+  5: { 0: 0, 1: 0, 2: 1, 3: 3, 4: 15, 5: 120 },
+  6: { 0: 0, 1: 0, 2: 0.5, 3: 2, 4: 7, 5: 35, 6: 300 },
+  7: { 0: 0, 1: 0, 2: 0.5, 3: 1.5, 4: 4, 5: 16, 6: 80, 7: 700 },
+  8: { 0: 0, 1: 0, 2: 0, 3: 1, 4: 3, 5: 10, 6: 40, 7: 180, 8: 1500 },
+  9: { 0: 0, 1: 0, 2: 0, 3: 1, 4: 2, 5: 6, 6: 20, 7: 75, 8: 400, 9: 3000 },
+  10: { 0: 0, 1: 0, 2: 0, 3: 0.5, 4: 1.5, 5: 4, 6: 12, 7: 40, 8: 150, 9: 800, 10: 10000 },
+};
+
+const getKenoRoundInfo = (nowMs = Date.now()) => {
+  const roundId = Math.floor(nowMs / KENO_DRAW_INTERVAL_MS);
+  const nextDrawAt = (roundId + 1) * KENO_DRAW_INTERVAL_MS;
+  const remainingMs = Math.max(0, nextDrawAt - nowMs);
+  return { roundId, nextDrawAt, remainingMs };
+};
+
+const formatCountdown = (ms) => {
+  const totalSec = Math.ceil(ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+};
+
+// Deterministyczne losowanie 20 liczb (1..70) dla danego numeru rundy
+const drawKenoNumbersForRound = (roundId) => {
+  let seed = (roundId * 2654435761 + 1013904223) >>> 0;
+  const nextRand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const pool = Array.from({ length: KENO_POOL_SIZE }, (_, i) => i + 1);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+
+  return pool.slice(0, KENO_DRAW_COUNT).sort((a, b) => a - b);
+};
+
+const calculateKenoPayout = (pickedCount, hitsCount, stake) => {
+  const row = KENO_PAYOUT_TABLE[pickedCount];
+  if (!row) return 0;
+  const multiplier = row[hitsCount] || 0;
+  return Math.round(stake * multiplier);
+};
+
 // --- NIEZAWODNY KOMPONENT ZDRAPKI (100% KRYJĄCY + PŁYNNE ŚCIERANIE) ---
 function RealScratchCanvas({
   width, height, foilTheme = 'silver', brushSize = 30, finishPercent = 50, onComplete, children
@@ -276,13 +339,12 @@ const generateGameData = (card) => {
   return result;
 };
 
-
 // --- GŁÓWNY KOMPONENT KASYNA ---
 export default function LottoScratch() {
   const { width, height } = useWindowSize();
 
   // STANY
-  const [view, setView] = useState('auth'); // auth, dashboard, store, play
+  const [view, setView] = useState('auth'); // auth, dashboard, store, play, keno
   
   // Auth
   const [usernameInput, setUsernameInput] = useState('');
@@ -295,12 +357,24 @@ export default function LottoScratch() {
   const [allUsers, setAllUsers] = useState([]);
   const [activeLoans, setActiveLoans] = useState([]);
   
-  // Gra
+  // Gra - Zdrapki
   const [activeCard, setActiveCard] = useState(null);
   const [gameData, setGameData] = useState(null);
   const [isScratched, setIsScratched] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [serialNumber, setSerialNumber] = useState('');
+
+  // Gra - KENO (losowania co 4 minuty, stawki 2 zł - 1000 zł)
+  const initialKeno = getKenoRoundInfo();
+  const [kenoRoundId, setKenoRoundId] = useState(initialKeno.roundId);
+  const [kenoRemainingMs, setKenoRemainingMs] = useState(initialKeno.remainingMs);
+  const [kenoLastDrawnNumbers, setKenoLastDrawnNumbers] = useState(() => drawKenoNumbersForRound(initialKeno.roundId - 1));
+  const [kenoSelectedNumbers, setKenoSelectedNumbers] = useState([]);
+  const [kenoStake, setKenoStake] = useState(10);
+  const [kenoStakeInput, setKenoStakeInput] = useState('10');
+  const [kenoActiveTicket, setKenoActiveTicket] = useState(null);
+  const [kenoLastResult, setKenoLastResult] = useState(null);
+  const [kenoStatusMsg, setKenoStatusMsg] = useState('');
 
   // Modale
   const [transferTarget, setTransferTarget] = useState(null); 
@@ -314,7 +388,6 @@ export default function LottoScratch() {
       const users = [];
       snapshot.forEach(d => {
         users.push({ id: d.id, ...d.data() });
-        // Bezpieczna synchronizacja własnego salda
         if (currentUser && d.id === currentUser) setBalance(d.data().balance);
       });
       setAllUsers(users);
@@ -371,6 +444,59 @@ export default function LottoScratch() {
     return () => clearInterval(timer);
   }, [currentUser, view]);
 
+  // 4. ZEGAR LOSOWAŃ KENO CO 4 MINUTY + ROZLICZANIE KUPONÓW
+  useEffect(() => {
+    const tickKeno = async () => {
+      const info = getKenoRoundInfo();
+      setKenoRemainingMs(info.remainingMs);
+
+      if (info.roundId !== kenoRoundId) {
+        const completedRound = kenoRoundId;
+        const drawnSet = drawKenoNumbersForRound(completedRound);
+        setKenoRoundId(info.roundId);
+        setKenoLastDrawnNumbers(drawnSet);
+
+        if (kenoActiveTicket && kenoActiveTicket.roundId === completedRound) {
+          const hits = kenoActiveTicket.picked.filter((n) => drawnSet.includes(n));
+          const payout = calculateKenoPayout(kenoActiveTicket.picked.length, hits.length, kenoActiveTicket.stake);
+
+          setKenoLastResult({
+            roundId: completedRound,
+            picked: kenoActiveTicket.picked,
+            drawn: drawnSet,
+            hits,
+            stake: kenoActiveTicket.stake,
+            payout,
+          });
+          setKenoActiveTicket(null);
+
+          if (payout > 0 && currentUser) {
+            const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/09/audio_417ca36b2b.mp3');
+            audio.volume = 0.5;
+            audio.play().catch(() => {});
+            setShowConfetti(true);
+            try {
+              const myRef = doc(db, 'casino_users', currentUser);
+              const mSnap = await getDoc(myRef);
+              if (mSnap.exists()) {
+                await updateDoc(myRef, { balance: mSnap.data().balance + payout });
+              }
+            } catch (e) {
+              console.error("Błąd wypłaty wygranej KENO:", e);
+            }
+          } else {
+            const audio = new Audio('https://cdn.pixabay.com/audio/2021/08/04/audio_c6ccf3232f.mp3');
+            audio.volume = 0.4;
+            audio.play().catch(() => {});
+          }
+        }
+      }
+    };
+
+    tickKeno();
+    const interval = setInterval(tickKeno, 1000);
+    return () => clearInterval(interval);
+  }, [kenoRoundId, kenoActiveTicket, currentUser]);
 
   // --- FUNKCJE OBSŁUGI ---
   const handleAuth = async (isRegister) => {
@@ -454,6 +580,13 @@ export default function LottoScratch() {
     setView('play');
   };
 
+  const closeCard = () => {
+    setView('store');
+    setActiveCard(null);
+    setGameData(null);
+    setShowConfetti(false);
+  };
+
   const handleComplete = async () => {
     if (isScratched) return;
     setIsScratched(true);
@@ -471,13 +604,95 @@ export default function LottoScratch() {
       }, 300);
     }
   };
-  
-  // TĄ FUNKCJĘ WCZEŚNIEJ UCIĘŁO Z KODU - TO JEST ZRODŁO BŁĘDU (ReferenceError: closeCard is not defined)
-  const closeCard = () => {
-    setView('store');
-    setActiveCard(null);
-    setGameData(null);
-    setShowConfetti(false);
+
+  // --- FUNKCJE KENO ---
+  const selectKenoPresetStake = (amt) => {
+    setKenoStatusMsg('');
+    setKenoStake(amt);
+    setKenoStakeInput(String(amt));
+  };
+
+  const handleKenoStakeInputChange = (val) => {
+    setKenoStatusMsg('');
+    setKenoStakeInput(val);
+    const parsed = parseInt(val, 10);
+    if (!Number.isNaN(parsed)) {
+      setKenoStake(parsed);
+    }
+  };
+
+  const toggleKenoNumber = (num) => {
+    setKenoStatusMsg('');
+    if (kenoActiveTicket) {
+      setKenoStatusMsg('Masz już aktywny kupon na bieżące losowanie! Poczekaj na wynik.');
+      return;
+    }
+    setKenoSelectedNumbers((prev) => {
+      if (prev.includes(num)) return prev.filter((n) => n !== num);
+      if (prev.length >= KENO_MAX_PICKS) {
+        setKenoStatusMsg(`Możesz wybrać maksymalnie ${KENO_MAX_PICKS} liczb.`);
+        return prev;
+      }
+      return [...prev, num].sort((a, b) => a - b);
+    });
+  };
+
+  const pickRandomKenoNumbers = () => {
+    setKenoStatusMsg('');
+    if (kenoActiveTicket) return;
+    const count = kenoSelectedNumbers.length > 0 ? kenoSelectedNumbers.length : 6;
+    const pool = Array.from({ length: KENO_POOL_SIZE }, (_, i) => i + 1);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    setKenoSelectedNumbers(pool.slice(0, count).sort((a, b) => a - b));
+  };
+
+  const submitKenoTicket = async () => {
+    setKenoStatusMsg('');
+    if (kenoActiveTicket) {
+      setKenoStatusMsg('Kupon na tę rundę został już przyjęty.');
+      return;
+    }
+    if (kenoSelectedNumbers.length < 1 || kenoSelectedNumbers.length > KENO_MAX_PICKS) {
+      setKenoStatusMsg(`Wybierz od 1 do ${KENO_MAX_PICKS} liczb.`);
+      return;
+    }
+    const stakeValue = parseInt(kenoStakeInput, 10);
+    if (Number.isNaN(stakeValue) || stakeValue < KENO_MIN_STAKE || stakeValue > KENO_MAX_STAKE) {
+      setKenoStatusMsg(`Stawka musi mieścić się w przedziale od ${KENO_MIN_STAKE} zł do ${KENO_MAX_STAKE} zł.`);
+      return;
+    }
+    setKenoStake(stakeValue);
+
+    if (balance < stakeValue) {
+      setKenoStatusMsg('Brak wystarczających środków na koncie (wspólnym ze śledztwami)!');
+      return;
+    }
+
+    try {
+      const myRef = doc(db, 'casino_users', currentUser);
+      const mSnap = await getDoc(myRef);
+      if (!mSnap.exists() || mSnap.data().balance < stakeValue) {
+        setKenoStatusMsg('Brak wystarczających środków na koncie!');
+        return;
+      }
+
+      await updateDoc(myRef, { balance: mSnap.data().balance - stakeValue });
+      const currentRound = getKenoRoundInfo().roundId;
+      setKenoRoundId(currentRound);
+      setKenoLastResult(null);
+      setShowConfetti(false);
+      setKenoActiveTicket({
+        roundId: currentRound,
+        picked: [...kenoSelectedNumbers],
+        stake: stakeValue,
+      });
+      setKenoStatusMsg(`Kupon przyjęty za ${stakeValue} zł na losowanie #${currentRound}! Czekaj na koniec odliczania (co 4 min).`);
+    } catch (e) {
+      setKenoStatusMsg('Błąd podczas rejestrowania kuponu.');
+    }
   };
 
   // --- WIDOKI ---
@@ -501,6 +716,13 @@ export default function LottoScratch() {
     );
   }
 
+  const validStakeForPreview = (() => {
+    const parsed = parseInt(kenoStakeInput, 10);
+    if (Number.isNaN(parsed)) return KENO_MIN_STAKE;
+    return Math.min(KENO_MAX_STAKE, Math.max(KENO_MIN_STAKE, parsed));
+  })();
+  const selectedPayoutRow = KENO_PAYOUT_TABLE[kenoSelectedNumbers.length] || {};
+
   return (
     <div className="min-h-screen bg-[#001738] flex flex-col items-center relative overflow-x-hidden font-sans pb-12">
       <Snowfall color="#ffffff" snowflakeCount={30} style={{ opacity: 0.2, zIndex: 0 }} />
@@ -514,7 +736,7 @@ export default function LottoScratch() {
       <div className="w-full bg-blue-950/90 backdrop-blur-md pt-8 pb-4 px-6 rounded-b-[30px] shadow-[0_5px_30px_rgba(0,0,0,0.8)] z-10 sticky top-0 flex justify-between items-center border-b-[3px] border-yellow-500/70">
         <Link to="/" className="text-3xl drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">🏠</Link>
         <div className="flex flex-col items-end">
-          <span className="text-[9px] uppercase tracking-widest text-blue-200/70 font-bold mb-1">Gracz: {currentUser}</span>
+          <span className="text-[9px] uppercase tracking-widest text-blue-200/70 font-bold mb-1">Gracz: {currentUser} (Konto wspólne ze śledztwami)</span>
           <div className="bg-gradient-to-r from-yellow-400 to-yellow-600 px-4 py-1 rounded-full flex items-center gap-2 shadow-inner border border-yellow-300">
             <span className="text-xl">💸</span>
             <span className={`text-xl font-black ${balance < 0 ? 'text-red-900' : 'text-blue-950'}`}>{balance} zł</span>
@@ -524,9 +746,17 @@ export default function LottoScratch() {
 
       {view === 'dashboard' && (
         <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
-          <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-2xl py-6 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.5)] mb-8 border border-emerald-400 transform transition-transform hover:scale-[1.02]">
-            🎰 ZAGRAJ W ZDRAPKI
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full mb-8">
+            <button onClick={() => setView('store')} className="w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.4)] border border-emerald-400 transform transition-transform hover:scale-[1.02]">
+              🎰 ZDRAPKI LOTTO
+            </button>
+            <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
+              <span>🎱 GRA KENO</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-950/90 mt-1">
+                Losowanie za {formatCountdown(kenoRemainingMs)} (co 4 min)
+              </span>
+            </button>
+          </div>
 
           <h3 className="text-yellow-400 font-bold tracking-widest uppercase mb-4 text-sm bg-black/40 px-6 py-1 rounded-full border border-yellow-500/30">Lobby Kasyna (Gracze)</h3>
           
@@ -604,6 +834,235 @@ export default function LottoScratch() {
               <button onClick={() => setLoanTarget(null)} className="flex-1 bg-slate-700 text-white font-bold py-3 rounded-xl">Anuluj</button>
               <button onClick={grantLoan} className="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl">Udziel</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* GRA KENO (LOSOWANIA CO 4 MINUTY, STAWKI 2 ZŁ - 1000 ZŁ) */}
+      {view === 'keno' && (
+        <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
+          <button
+            onClick={() => { setShowConfetti(false); setView('dashboard'); }}
+            className="mb-4 bg-white/10 hover:bg-white/20 text-white/80 px-6 py-2 rounded-full font-bold uppercase tracking-widest text-[10px] transition-colors border border-white/20"
+          >
+            ← Wróć do Lobby
+          </button>
+
+          <div className="w-full bg-blue-950/80 backdrop-blur-md border-2 border-yellow-500/60 rounded-3xl p-5 sm:p-6 shadow-2xl mb-6">
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-white/10 pb-4 mb-5">
+              <div>
+                <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-amber-500 italic">
+                  ŚWIĄTECZNE KENO
+                </h1>
+                <p className="text-xs text-blue-200/80 font-mono">
+                  Runda #{kenoRoundId} • Wybierz 1–{KENO_MAX_PICKS} z {KENO_POOL_SIZE} liczb • Stawki {KENO_MIN_STAKE}–{KENO_MAX_STAKE} zł • Losowanie co 4 min
+                </p>
+              </div>
+              <div className="bg-black/50 border border-yellow-400/50 px-4 py-2 rounded-2xl text-center">
+                <div className="text-[9px] uppercase tracking-widest text-yellow-300/80 font-bold">Kolejne losowanie za</div>
+                <div className="text-2xl font-black font-mono text-yellow-400">{formatCountdown(kenoRemainingMs)}</div>
+              </div>
+            </div>
+
+            {/* Ostatnie losowanie */}
+            <div className="bg-black/40 border border-white/10 rounded-2xl p-4 mb-5">
+              <div className="text-[10px] uppercase tracking-widest text-blue-200/70 font-bold mb-2">
+                Ostatnie losowanie (20 liczb z puli 1–70)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {kenoLastDrawnNumbers.map((n) => (
+                  <span
+                    key={n}
+                    className="w-7 h-7 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 text-blue-950 font-black text-xs flex items-center justify-center shadow"
+                  >
+                    {n}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Wynik rozliczonego kuponu */}
+            {kenoLastResult && (
+              <div
+                className={`rounded-2xl p-4 mb-5 border-2 ${
+                  kenoLastResult.payout > 0
+                    ? 'bg-emerald-950/70 border-emerald-400 text-emerald-100'
+                    : 'bg-slate-900/80 border-slate-600 text-slate-300'
+                }`}
+              >
+                <div className="flex justify-between items-center mb-2">
+                  <span className="font-black uppercase text-xs tracking-widest">
+                    Wynik rundy #{kenoLastResult.roundId}
+                  </span>
+                  <span className="font-black text-sm">
+                    Trafienia: {kenoLastResult.hits.length} / {kenoLastResult.picked.length}
+                  </span>
+                </div>
+                <p className="text-xs font-mono mb-2">
+                  Twoje liczby: {kenoLastResult.picked.join(', ')}
+                </p>
+                <p className="text-xs font-mono mb-3">
+                  Trafione: {kenoLastResult.hits.length > 0 ? kenoLastResult.hits.join(', ') : 'brak'}
+                </p>
+                {kenoLastResult.payout > 0 ? (
+                  <div className="text-lg font-black text-yellow-300">
+                    WYGRANA: +{kenoLastResult.payout} zł (dopisna do wspólnego salda!)
+                  </div>
+                ) : (
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Brak wygranej w tej rundzie (stawka: {kenoLastResult.stake} zł)
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Aktywny kupon oczekujący na losowanie */}
+            {kenoActiveTicket && (
+              <div className="bg-amber-500/15 border-2 border-amber-400 rounded-2xl p-4 mb-5 text-amber-100">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-xs font-black uppercase tracking-widest text-amber-300">
+                    Kupon aktywny na rundę #{kenoActiveTicket.roundId}
+                  </span>
+                  <span className="text-xs font-mono font-bold">Stawka: {kenoActiveTicket.stake} zł</span>
+                </div>
+                <div className="text-xs font-mono">
+                  Wybrane liczby ({kenoActiveTicket.picked.length}): {kenoActiveTicket.picked.join(', ')}
+                </div>
+              </div>
+            )}
+
+            {/* Siatka 1..70 */}
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-200">
+                Wybrane: {kenoSelectedNumbers.length}/{KENO_MAX_PICKS}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={pickRandomKenoNumbers}
+                  disabled={!!kenoActiveTicket}
+                  className="bg-white/10 hover:bg-white/20 disabled:opacity-40 text-yellow-300 text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg border border-white/20"
+                >
+                  🎲 Chybił-Trafił
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setKenoStatusMsg(''); setKenoSelectedNumbers([]); }}
+                  disabled={!!kenoActiveTicket}
+                  className="bg-white/10 hover:bg-white/20 disabled:opacity-40 text-slate-300 text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg border border-white/20"
+                >
+                  Wyczyść
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 sm:grid-cols-10 gap-1.5 mb-5">
+              {Array.from({ length: KENO_POOL_SIZE }, (_, idx) => idx + 1).map((num) => {
+                const isPicked = kenoSelectedNumbers.includes(num);
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => toggleKenoNumber(num)}
+                    disabled={!!kenoActiveTicket}
+                    className={`h-9 rounded-lg font-black text-xs transition-all border ${
+                      isPicked
+                        ? 'bg-yellow-400 text-blue-950 border-yellow-200 shadow-[0_0_12px_rgba(250,204,21,0.5)] scale-105'
+                        : 'bg-black/40 hover:bg-blue-900/60 text-blue-100 border-white/15 disabled:opacity-50'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tabela wypłat dla aktualnej liczby typowanych liczb */}
+            {kenoSelectedNumbers.length > 0 && (
+              <div className="bg-black/35 border border-white/10 rounded-xl p-3 mb-5">
+                <div className="text-[10px] uppercase tracking-widest text-yellow-300/90 font-bold mb-2">
+                  Tabela wypłat dla {kenoSelectedNumbers.length} liczb (stawka podglądu {validStakeForPreview} zł)
+                </div>
+                <div className="flex flex-wrap gap-2 text-[11px] font-mono">
+                  {Object.entries(selectedPayoutRow)
+                    .filter(([, mult]) => mult > 0)
+                    .map(([hits, mult]) => (
+                      <span
+                        key={hits}
+                        className="bg-blue-900/60 border border-blue-400/30 text-blue-100 px-2.5 py-1 rounded-lg"
+                      >
+                        {hits} traf.: <strong>{Math.round(validStakeForPreview * mult)} zł</strong> ({mult}x)
+                      </span>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* Wybór stawki (2 zł - 1000 zł) i wysłanie kuponu */}
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold mr-1">
+                  Stawka ({KENO_MIN_STAKE}–{KENO_MAX_STAKE} zł):
+                </span>
+                {KENO_STAKES.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => selectKenoPresetStake(amt)}
+                    disabled={!!kenoActiveTicket}
+                    className={`px-3 py-1.5 rounded-xl font-black text-xs border transition-colors ${
+                      validStakeForPreview === amt
+                        ? 'bg-emerald-500 text-blue-950 border-emerald-300'
+                        : 'bg-black/40 text-white/80 border-white/15 hover:bg-white/10 disabled:opacity-40'
+                    }`}
+                  >
+                    {amt} zł
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 bg-black/40 border border-white/15 rounded-2xl px-3 py-2">
+                  <label htmlFor="keno-stake-input" className="text-[10px] uppercase tracking-widest text-blue-200/80 font-bold whitespace-nowrap">
+                    Własna stawka:
+                  </label>
+                  <input
+                    id="keno-stake-input"
+                    type="number"
+                    min={KENO_MIN_STAKE}
+                    max={KENO_MAX_STAKE}
+                    value={kenoStakeInput}
+                    onChange={(e) => handleKenoStakeInputChange(e.target.value)}
+                    disabled={!!kenoActiveTicket}
+                    className="w-24 bg-slate-900 border border-white/20 rounded-xl px-2.5 py-1.5 text-white font-black text-sm text-center"
+                  />
+                  <span className="text-xs font-bold text-yellow-300">zł</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={submitKenoTicket}
+                  disabled={
+                    !!kenoActiveTicket ||
+                    kenoSelectedNumbers.length === 0 ||
+                    balance < validStakeForPreview
+                  }
+                  className={`py-3 px-6 rounded-2xl font-black text-sm uppercase tracking-widest transition-all border-2 ${
+                    !kenoActiveTicket && kenoSelectedNumbers.length > 0 && balance >= validStakeForPreview
+                      ? 'bg-yellow-400 hover:bg-yellow-300 text-blue-950 border-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.4)]'
+                      : 'bg-black/50 text-white/30 border-white/10 cursor-not-allowed'
+                  }`}
+                >
+                  {kenoActiveTicket ? 'Kupon w grze' : `Zagraj za ${validStakeForPreview} zł`}
+                </button>
+              </div>
+            </div>
+
+            {kenoStatusMsg && (
+              <p className="mt-4 text-center text-xs font-bold text-yellow-300 bg-black/40 border border-yellow-500/30 rounded-xl py-2.5 px-4">
+                {kenoStatusMsg}
+              </p>
+            )}
           </div>
         </div>
       )}
