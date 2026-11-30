@@ -11,8 +11,8 @@ import {
   query, addDoc, getDocs, deleteDoc, where 
 } from 'firebase/firestore';
 
-// --- KONFIGURACJA KENO (LOSOWANIA CO 4 MINUTY, STAWKI 2 ZŁ - 1000 ZŁ) ---
-const KENO_DRAW_INTERVAL_MS = 4 * 60 * 1000; // 4 minuty = 240 000 ms
+// --- KONFIGURACJA KENO (LOSOWANIA CO 1:30 MIN, STAWKI 2 ZŁ - 1000 ZŁ) ---
+const KENO_DRAW_INTERVAL_MS = 90 * 1000; // 1:30 min = 90 000 ms
 const KENO_POOL_SIZE = 70; // Liczby 1..70
 const KENO_DRAW_COUNT = 20; // Losowane 20 liczb w każdej rundzie
 const KENO_MAX_PICKS = 10; // Maksymalnie 10 typowanych liczb na kuponie
@@ -364,7 +364,7 @@ export default function LottoScratch() {
   const [showConfetti, setShowConfetti] = useState(false);
   const [serialNumber, setSerialNumber] = useState('');
 
-  // Gra - KENO (losowania co 4 minuty, stawki 2 zł - 1000 zł)
+  // Gra - KENO (losowania co 1:30 min, stawki 2 zł - 1000 zł)
   const initialKeno = getKenoRoundInfo();
   const [kenoRoundId, setKenoRoundId] = useState(initialKeno.roundId);
   const [kenoRemainingMs, setKenoRemainingMs] = useState(initialKeno.remainingMs);
@@ -444,7 +444,7 @@ export default function LottoScratch() {
     return () => clearInterval(timer);
   }, [currentUser, view]);
 
-  // 4. ZEGAR LOSOWAŃ KENO CO 4 MINUTY + ROZLICZANIE KUPONÓW
+  // 4. ZEGAR LOSOWAŃ KENO CO 1:30 MIN + ROZLICZANIE KUPONÓW
   useEffect(() => {
     const tickKeno = async () => {
       const info = getKenoRoundInfo();
@@ -689,7 +689,7 @@ export default function LottoScratch() {
         picked: [...kenoSelectedNumbers],
         stake: stakeValue,
       });
-      setKenoStatusMsg(`Kupon przyjęty za ${stakeValue} zł na losowanie #${currentRound}! Czekaj na koniec odliczania (co 4 min).`);
+      setKenoStatusMsg(`Kupon przyjęty za ${stakeValue} zł na losowanie #${currentRound}! Czekaj na koniec odliczania (co 1:30 min).`);
     } catch (e) {
       setKenoStatusMsg('Błąd podczas rejestrowania kuponu.');
     }
@@ -753,7 +753,7 @@ export default function LottoScratch() {
             <button onClick={() => { setShowConfetti(false); setView('keno'); }} className="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-blue-950 font-black text-xl py-5 px-4 rounded-3xl shadow-[0_10px_30px_rgba(245,158,11,0.4)] border border-yellow-300 transform transition-transform hover:scale-[1.02] flex flex-col items-center">
               <span>🎱 GRA KENO</span>
               <span className="text-[11px] font-bold uppercase tracking-wider text-blue-950/90 mt-1">
-                Losowanie za {formatCountdown(kenoRemainingMs)} (co 4 min)
+                Losowanie za {formatCountdown(kenoRemainingMs)} (co 1:30 min)
               </span>
             </button>
           </div>
@@ -838,7 +838,7 @@ export default function LottoScratch() {
         </div>
       )}
 
-      {/* GRA KENO (LOSOWANIA CO 4 MINUTY, STAWKI 2 ZŁ - 1000 ZŁ) */}
+      {/* GRA KENO (LOSOWANIA CO 1:30 MIN, STAWKI 2 ZŁ - 1000 ZŁ) */}
       {view === 'keno' && (
         <div className="w-full max-w-2xl px-4 mt-6 z-10 flex flex-col items-center animate-fade-in">
           <button
@@ -855,7 +855,7 @@ export default function LottoScratch() {
                   ŚWIĄTECZNE KENO
                 </h1>
                 <p className="text-xs text-blue-200/80 font-mono">
-                  Runda #{kenoRoundId} • Wybierz 1–{KENO_MAX_PICKS} z {KENO_POOL_SIZE} liczb • Stawki {KENO_MIN_STAKE}–{KENO_MAX_STAKE} zł • Losowanie co 4 min
+                  Runda #{kenoRoundId} • Wybierz 1–{KENO_MAX_PICKS} z {KENO_POOL_SIZE} liczb • Stawki {KENO_MIN_STAKE}–{KENO_MAX_STAKE} zł • Losowanie co 1:30 min
                 </p>
               </div>
               <div className="bg-black/50 border border-yellow-400/50 px-4 py-2 rounded-2xl text-center">
